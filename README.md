@@ -62,8 +62,9 @@ once the date drops out of the forecast, the charts accumulate from the start ag
 ## Docker
 
 The image `ghcr.io/marcuslabib/meteo` contains the code and its dependencies, no charts.
-When a container starts, it renders every location in its config and serves the site (index page, PNG, SVG and interactive HTML) on port 8000. The charts do not update
-while it runs: restart the container for a new forecast. Each start costs about 51 of the
+When a container starts, it renders every location in its config and serves the site
+(index page, PNG, SVG and interactive HTML) on port 8000. The charts do not update while
+it runs: restart the container for a new forecast. Each start costs about 71 of the
 10 000 free daily Open-Meteo calls per location.
 
 - **Without a clone:** save [`compose.ghcr.yaml`](compose.ghcr.yaml) as `compose.yaml`
@@ -88,9 +89,9 @@ whichever the client prefers. Browsers offer brotli only over HTTPS, so they get
 TLS proxy is in front. The container runs as an unprivileged user and writes only to
 `/tmp`, so it works with a read-only root filesystem, no Linux capabilities and
 `no-new-privileges`: both compose files and the `docker run` line above set all three.
-The compose files publish the port on `127.0.0.1` only; to reach the charts
-from other machines, drop `127.0.0.1:` from `ports`. On the internet, put a reverse
-proxy with HTTPS in front of it.
+The compose files publish the port on `127.0.0.1` only; to reach the charts from other
+machines, drop `127.0.0.1:` from `ports`. On the internet, put a reverse proxy with HTTPS
+in front of it.
 
 The [Image workflow](.github/workflows/image.yml) builds the image on every push to
 `main`, checks that a container serves the site, and pushes it to ghcr.io as `latest` and
