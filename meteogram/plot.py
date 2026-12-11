@@ -142,9 +142,9 @@ def _style_panel(ax: Axes, panel: PanelData) -> None:
 
 
 def _scale_y(ax: Axes, panel: PanelData) -> None:
-    if panel.y_range is not None:
-        ax.set_ylim(*panel.y_range)
-        ax.set_yticks([0, 25, 50, 75, 100])
+    if panel.y_axis is not None:
+        ax.set_ylim(*panel.y_axis.range)
+        ax.set_yticks(panel.y_axis.ticks)
     elif panel.y_floor_zero:
         top = panel.y_top if panel.y_top is not None else max(ax.get_ylim()[1], 1.0)
         ax.set_ylim(-0.03 * top, top)

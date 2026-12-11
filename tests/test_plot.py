@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from meteogram.panels import BAND, PRECIP_SCALE_HOURS, RenderOptions
+from meteogram.panels import BAND, OKTA_AXIS, PRECIP_SCALE_HOURS, RenderOptions
 from meteogram.plot import render
 from meteogram.solar import night_intervals
 from meteogram.stats import accumulate, quantiles
@@ -52,14 +52,15 @@ def test_accumulated_precipitation_without_reference_starts_with_the_data(sample
         assert not np.isnan(np.asarray(line.get_ydata(), dtype=float)[1:]).all()
 
 
-def test_cloud_cover_draws_a_median_per_model_on_a_percent_axis(sample, tmp_path):
+def test_cloud_cover_draws_a_median_per_model_on_an_okta_axis(sample, tmp_path):
     fig = render(sample, tmp_path / "m.png", ["cloud_cover"], now=BEFORE_SAMPLE)
     (clouds,) = fig.axes
     nights = night_intervals(sample.time[0], sample.time[-1], sample.latitude, sample.longitude)
     assert len(clouds.get_lines()) == len(sample.models_for("cloud_cover"))
     assert len(clouds.collections) == len(sample.models_for("cloud_cover"))
     assert len(clouds.patches) == len(nights)
-    assert clouds.get_ylim() == (-4, 104)
+    assert clouds.get_ylim() == OKTA_AXIS.range
+    assert list(clouds.get_yticks()) == list(OKTA_AXIS.ticks)
 
 
 def test_night_shading_follows_the_location(sample, tmp_path):

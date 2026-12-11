@@ -17,6 +17,17 @@ PRECIP_THRESHOLD_MM = 0.1
 PRECIP_SCALE_HOURS = 12
 ZOOM_MIN_TOP = 0.1
 """Panel unit: 0.1 mm of rain, or 0.1 cm of snow (Open-Meteo: 7 cm snow = 10 mm water)."""
+PERCENT_PER_OKTA = 12.5
+
+
+@dataclass(frozen=True)
+class YAxis:
+    range: tuple[float, float]
+    ticks: tuple[float, ...]
+
+
+PERCENT_AXIS = YAxis((-4, 104), (0, 25, 50, 75, 100))
+OKTA_AXIS = YAxis((-0.32, 8.32), (0, 2, 4, 6, 8))
 
 
 @dataclass(frozen=True)
@@ -83,7 +94,7 @@ class Panel:
     variables: tuple[str, ...]
     build: Build
     height: float = 1.0
-    percent_axis: bool = False
+    y_axis: YAxis | None = None
     floor_zero: bool = False
     uses_precip_from: bool = False
     unit: str | None = None
@@ -95,7 +106,7 @@ class PanelData:
     unit: str
     layers: list[Layer]
     height: float
-    y_range: tuple[float, float] | None = None
+    y_axis: YAxis | None = None
     y_floor_zero: bool = False
     y_top: float | None = None
     """Top of the y-axis when zooming in after ``reference``."""
@@ -145,7 +156,7 @@ PANELS: dict[str, Panel] = {
         f"Probability of precipitation ≥ {PRECIP_THRESHOLD_MM} mm/h (%)",
         ("precipitation",),
         _probability("precipitation", PRECIP_THRESHOLD_MM),
-        percent_axis=True,
+        y_axis=PERCENT_AXIS,
         unit="%",
     ),
     "precipitation_accumulated": Panel(
@@ -156,11 +167,11 @@ PANELS: dict[str, Panel] = {
         uses_precip_from=True,
     ),
     "cloud_cover": Panel(
-        "Cloud cover (%)",
+        "Cloud cover ({unit})",
         ("cloud_cover",),
-        _spreads("cloud_cover"),
-        percent_axis=True,
-        unit="%",
+        _spreads("cloud_cover", lambda members, options: members / PERCENT_PER_OKTA),
+        y_axis=OKTA_AXIS,
+        unit="okta",
     ),
     "wind_speed": Panel(
         "Wind speed 10 m ({unit})", ("wind_speed_10m",), _spreads("wind_speed_10m"), floor_zero=True
@@ -211,7 +222,7 @@ def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelDa
         unit=unit,
         layers=layers,
         height=panel.height,
-        y_range=(-4, 104) if panel.percent_axis else None,
+        y_axis=panel.y_axis,
         y_floor_zero=panel.floor_zero,
         y_top=_zoom_top(layers, reference) if reference is not None else None,
         reference=reference,

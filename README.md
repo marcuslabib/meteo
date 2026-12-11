@@ -11,7 +11,7 @@ probability is one line per model):
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h
 - accumulated precipitation and snowfall
-- cloud cover
+- cloud cover in oktas (eighths of the sky; Open-Meteo gives percent)
 - 10 m wind speed and gusts
 - sea-level pressure
 

@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, page_notes, render_html
-from meteogram.panels import DEFAULT_PANELS, RenderOptions
+from meteogram.panels import DEFAULT_PANELS, OKTA_AXIS, RenderOptions
 
 BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -17,11 +17,12 @@ def test_writes_page_with_one_legend_entry_per_model(sample, tmp_path):
     assert len(fig.layout.annotations) >= len(DEFAULT_PANELS)
 
 
-def test_cloud_cover_is_a_band_and_median_per_model_on_a_percent_axis(sample, tmp_path):
+def test_cloud_cover_is_a_band_and_median_per_model_on_an_okta_axis(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["cloud_cover"], now=BEFORE_SAMPLE)
     assert len(fig.data) == 3 * len(sample.models_for("cloud_cover"))
     assert [trace.type for trace in fig.data] == ["scatter"] * len(fig.data)
-    assert list(fig.layout.yaxis.range) == [-4, 104]
+    assert tuple(fig.layout.yaxis.range) == OKTA_AXIS.range
+    assert tuple(fig.layout.yaxis.tickvals) == OKTA_AXIS.ticks
     assert [shape for shape in fig.layout.shapes if shape.type == "rect"]
 
 

@@ -291,8 +291,10 @@ def _add_layer(
 
 
 def _scale_y(fig: go.Figure, row: int, panel: PanelData) -> None:
-    if panel.y_range is not None:
-        fig.update_yaxes(row=row, col=1, range=list(panel.y_range), tickvals=[0, 25, 50, 75, 100])
+    if panel.y_axis is not None:
+        fig.update_yaxes(
+            row=row, col=1, range=list(panel.y_axis.range), tickvals=list(panel.y_axis.ticks)
+        )
     elif panel.y_top is not None:
         fig.update_yaxes(row=row, col=1, range=[-0.03 * panel.y_top, panel.y_top])
     elif panel.y_floor_zero:
