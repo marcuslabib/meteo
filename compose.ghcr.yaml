@@ -1,0 +1,30 @@
+# Runs the published image; nothing else from the repository is needed. Save this file
+# as compose.yaml in an empty folder, put your locations into SITE_TOML below (see
+# site.toml in the repository for all options), then:
+#   docker compose up -d                          # charts on http://localhost:8000
+#   docker compose restart                        # new forecast
+#   docker compose pull && docker compose up -d   # update the image
+# After editing SITE_TOML, run docker compose up -d again.
+services:
+  meteogram:
+    image: ghcr.io/marcuslabib/meteo:latest
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      SITE_TOML: |
+        [defaults]
+        days = 3
+        models = ["dwd_icon_d2_eps_native", "ecmwf_ifs_europe_ensemble", "gfs_seamless"]
+
+        [[location]]
+        name = "Siegburg Marktplatz"
+        lat = 50.80
+        lon = 7.20
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

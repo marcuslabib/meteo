@@ -66,9 +66,19 @@ from PyPI, each under its own licence:
 Their own dependencies come with their own licences, for example certifi (MPL-2.0),
 pillow (MIT-CMU) and tzdata (Apache-2.0).
 
+**Docker image.** The image published on ghcr.io (built by the `Dockerfile`) bundles the
+code with third-party software, each under its own licence:
+- the `python:3.12-slim` base image and the Debian packages `nginx` and
+  `libnginx-mod-http-brotli-filter` (both BSD-2-Clause, with libbrotli under MIT): Debian
+  packages, with their licences in `/usr/share/doc/*/copyright`, and Python (PSF
+  licence, `/usr/local/lib/python3.12/LICENSE.txt`);
+- the runtime dependencies above and their own dependencies, installed from PyPI, with
+  their licence files in `/usr/local/lib/python3.12/site-packages/*.dist-info/`.
+
 **In generated output:**
-- **plotly.js:** the HTML pages load it from `cdn.plot.ly` (MIT, © Plotly, Inc.). It is
-  not bundled with or redistributed by this project.
+- **plotly.js:** the HTML pages load it from `cdn.plot.ly` (MIT, © Plotly, Inc.). The
+  repository does not contain it; the Docker image contains a copy only as part of the
+  plotly package.
 - **Fonts:** chart text is rendered with DejaVu Sans, the font matplotlib ships
   (Bitstream Vera licence; DejaVu changes are public domain).
 

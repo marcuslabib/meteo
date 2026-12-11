@@ -59,6 +59,46 @@ locations; a location can override any of them. `precip_from` works like `--prec
 once the date drops out of the forecast, the charts accumulate from the start again.
 `site.toml` is public, so use towns rather than home addresses.
 
+## Docker
+
+The image `ghcr.io/marcuslabib/meteo` contains the code and its dependencies, no charts.
+When a container starts, it renders every location in its config and serves the site
+(index page, PNG, SVG and interactive HTML) on port 8000. The charts do not update while
+it runs: restart the container for a new forecast. Each start costs about 71 of the
+10 000 free daily Open-Meteo calls per location.
+
+- **Without a clone:** save [`compose.ghcr.yaml`](compose.ghcr.yaml) as `compose.yaml`
+  in an empty folder, put your locations into its `SITE_TOML` variable, and run
+  `docker compose up -d`. The charts are on http://localhost:8000.
+- **From a clone:** `docker compose up --build -d` builds the image from the source and
+  uses `./site.toml` (see [`compose.yaml`](compose.yaml)).
+- **Plain Docker:**
+  ```sh
+  docker run -p 127.0.0.1:8000:8000 -v "$PWD/my.toml:/app/site.toml:ro" \
+      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+      ghcr.io/marcuslabib/meteo
+  ```
+
+The config is `/app/site.toml` (a copy of this repository's), replaced by the contents of
+the `SITE_TOML` environment variable if that is set. If the config is invalid, the
+container exits with an error; if only some locations fail, it serves the others.
+
+The image runs on any Docker host, on x86-64 and ARM64 (e.g. a Raspberry Pi or a Mac).
+nginx serves the site over plain HTTP and compresses HTML and SVG with brotli or gzip,
+whichever the client prefers. Browsers offer brotli only over HTTPS, so they get it once a
+TLS proxy is in front. The container runs as an unprivileged user and writes only to
+`/tmp`, so it works with a read-only root filesystem, no Linux capabilities and
+`no-new-privileges`: both compose files and the `docker run` line above set all three.
+The compose files publish the port on `127.0.0.1` only; to reach the charts from other
+machines, drop `127.0.0.1:` from `ports`. On the internet, put a reverse proxy with HTTPS
+in front of it.
+
+The [Image workflow](.github/workflows/image.yml) builds the image on every push to
+`main`, checks that a container serves the site, and pushes it to ghcr.io as `latest` and
+`sha-<commit>`. Pull requests build and check it without pushing. A new package on
+ghcr.io can start out private: to let others pull it without logging in, make it public
+in the package's settings.
+
 ## Development
 
 ```sh
@@ -79,6 +119,8 @@ versions are tested.
   - Exception: a chart that includes a Met Office model (`ukmo_*`) inherits that data's
     [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The defaults and
     the published site use none.
+- **Docker image:** besides the code, it contains Debian, Python and the dependencies,
+  each under its own licence.
 - **Details:** third-party software and services are listed in [NOTICE.md](NOTICE.md).
 
 The charts are not an official weather forecast.

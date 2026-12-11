@@ -1,0 +1,19 @@
+# Builds the image from this clone and serves the charts for ./site.toml on
+# http://localhost:8000:
+#   docker compose up --build -d
+# For a new forecast, or after editing site.toml: docker compose restart
+services:
+  meteogram:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./site.toml:/app/site.toml:ro
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
