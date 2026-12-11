@@ -22,16 +22,27 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke test
+        env:
+          SITE_TOML: |
+            [[location]]
+            name = "Smoke test"
+            lat = 50.93
+            lon = 7.07
         run: |
-          docker run -d --name meteogram -p 8000:8000 --read-only --tmpfs /tmp \
+          docker run -d --name meteogram -p 8000:8000 -e SITE_TOML --read-only --tmpfs /tmp \
             --cap-drop ALL --security-opt no-new-privileges meteogram:test
           for _ in $(seq 60); do
-            curl -fsS --compressed -D headers -o index.html http://localhost:8000/ && break
+            curl -fsS -o index.html http://localhost:8000/ && break
             sleep 2
           done
           docker logs meteogram
-          grep -q "<section>" index.html
-          grep -qi "^content-encoding: gzip" headers
+          grep -q "<h2>Smoke test</h2>" index.html
+          check() {
+            curl -fsS -H "Accept-Encoding: $1" -D headers -o /dev/null http://localhost:8000/
+            grep -qi "^content-encoding: $2" headers
+          }
+          check "gzip, deflate" gzip
+          check "gzip, deflate, br, zstd" br
       - id: meta
         uses: docker/metadata-action@v6
         with:

@@ -6,4 +6,5 @@
 !site.toml
 !meteogram/
 !docker/nginx.conf
+!docker/start.sh
 **/__pycache__

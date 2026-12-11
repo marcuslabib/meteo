@@ -21,14 +21,16 @@ display options will follow.
   `[[location]]` (PNG, SVG, HTML) plus `index.html`. It exits 1 if any location fails, so
   `.github/workflows/pages.yml` does not deploy a partial site.
 - Docker: `docker compose up --build -d` serves the site for `./site.toml` on
-  http://localhost:8000. The image (`Dockerfile`) builds the site once at container start
-  for `/app/site.toml`, then serves it with nginx (`docker/nginx.conf`, gzip), also when
-  some locations failed; a restart refreshes it. It runs unprivileged and must write
-  only to `/tmp`, so that it keeps working with a read-only root filesystem, no
-  capabilities and `no-new-privileges` (`compose.yaml` and the CI smoke test use all three). `compose.ghcr.yaml` runs the published
-  `ghcr.io/marcuslabib/meteo` image with an inline `site.toml` and needs no clone.
-  `.github/workflows/image.yml` smoke-tests the image (live API) and pushes it from `main`
-  for amd64 and arm64.
+  http://localhost:8000. The image (`Dockerfile`, `docker/start.sh`) builds the site once
+  at container start, from `$SITE_TOML` if set, else `/app/site.toml`, then serves it with
+  nginx (`docker/nginx.conf`: gzip and brotli; Debian 13 has no nginx zstd module), also when
+  some locations failed; a restart refreshes it. It runs unprivileged and must write only
+  to `/tmp`, so that it keeps working with a read-only root filesystem, no capabilities
+  and `no-new-privileges` (both compose files and the CI smoke test use all three).
+  `compose.ghcr.yaml` runs the published `ghcr.io/marcuslabib/meteo` image with the config
+  inline in `SITE_TOML` (Compose cannot mount an inline file into a read-only container)
+  and needs no clone. `.github/workflows/image.yml` smoke-tests the image (live API),
+  including gzip and brotli negotiation, and pushes it from `main` for amd64 and arm64.
 
 Live runs need network access to `ensemble-api.open-meteo.com`. HTTP responses are cached
 for 1 h in `.cache/`; `--no-cache` bypasses it.
