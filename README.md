@@ -73,13 +73,20 @@ while it runs: restart the container for a new forecast. Each start costs about 
 - **From a clone:** `docker compose up --build -d` builds the image from the source and
   uses `./site.toml` (see [`compose.yaml`](compose.yaml)).
 - **Plain Docker:**
-  `docker run -p 127.0.0.1:8000:8000 -v "$PWD/my.toml:/app/site.toml:ro" ghcr.io/marcuslabib/meteo`
+  ```sh
+  docker run -p 127.0.0.1:8000:8000 -v "$PWD/my.toml:/app/site.toml:ro" \
+      --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+      ghcr.io/marcuslabib/meteo
+  ```
 
 The image runs on any Docker host, on x86-64 and ARM64 (e.g. a Raspberry Pi or a Mac).
-The compose files publish the port on `127.0.0.1` only; to reach the charts from other
-machines, drop `127.0.0.1:` from `ports`. The server is Python's built-in `http.server`,
-which is not meant to face the internet directly: there, put a reverse proxy with TLS in
-front of it.
+nginx serves the site over plain HTTP and gzips HTML and SVG for clients that accept it.
+The container runs as an unprivileged user and writes only to `/tmp`, so it works with a
+read-only root filesystem, no Linux capabilities and `no-new-privileges`; `compose.yaml`
+and the `docker run` line above set all three, `compose.ghcr.yaml` all but the read-only
+filesystem. The compose files publish the port on `127.0.0.1` only; to reach the charts
+from other machines, drop `127.0.0.1:` from `ports`. On the internet, put a reverse
+proxy with HTTPS in front of it.
 
 The [Image workflow](.github/workflows/image.yml) builds the image on every push to
 `main`, checks that a container serves the site, and pushes it to ghcr.io as `latest` and

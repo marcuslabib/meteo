@@ -22,8 +22,10 @@ display options will follow.
   `.github/workflows/pages.yml` does not deploy a partial site.
 - Docker: `docker compose up --build -d` serves the site for `./site.toml` on
   http://localhost:8000. The image (`Dockerfile`) builds the site once at container start
-  for `/app/site.toml`, then serves it with `http.server`, also when some locations
-  failed; a restart refreshes it. `compose.ghcr.yaml` runs the published
+  for `/app/site.toml`, then serves it with nginx (`docker/nginx.conf`, gzip), also when
+  some locations failed; a restart refreshes it. It runs unprivileged and must write
+  only to `/tmp`, so that it keeps working with a read-only root filesystem, no
+  capabilities and `no-new-privileges` (`compose.yaml` and the CI smoke test use all three). `compose.ghcr.yaml` runs the published
   `ghcr.io/marcuslabib/meteo` image with an inline `site.toml` and needs no clone.
   `.github/workflows/image.yml` smoke-tests the image (live API) and pushes it from `main`
   for amd64 and arm64.

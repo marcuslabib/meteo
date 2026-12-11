@@ -23,13 +23,15 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Smoke test
         run: |
-          docker run -d --name meteogram -p 8000:8000 meteogram:test
+          docker run -d --name meteogram -p 8000:8000 --read-only --tmpfs /tmp \
+            --cap-drop ALL --security-opt no-new-privileges meteogram:test
           for _ in $(seq 60); do
-            curl -fsS -o index.html http://localhost:8000/ && break
+            curl -fsS --compressed -D headers -o index.html http://localhost:8000/ && break
             sleep 2
           done
           docker logs meteogram
           grep -q "<section>" index.html
+          grep -qi "^content-encoding: gzip" headers
       - id: meta
         uses: docker/metadata-action@v6
         with:

@@ -5,4 +5,5 @@
 !NOTICE.md
 !site.toml
 !meteogram/
+!docker/nginx.conf
 **/__pycache__

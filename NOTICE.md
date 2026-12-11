@@ -68,8 +68,8 @@ pillow (MIT-CMU) and tzdata (Apache-2.0).
 
 **Docker image.** The image published on ghcr.io (built by the `Dockerfile`) bundles the
 code with third-party software, each under its own licence:
-- the `python:3.12-slim` base image: Debian packages, with their licences in
-  `/usr/share/doc/*/copyright`, and Python (PSF licence, `/usr/local/lib/python3.12/LICENSE.txt`);
+- the `python:3.12-slim` base image and the Debian `nginx` package (BSD-2-Clause): Debian
+  packages, with their licences in `/usr/share/doc/*/copyright`, and Python (PSF licence, `/usr/local/lib/python3.12/LICENSE.txt`);
 - the runtime dependencies above and their own dependencies, installed from PyPI, with
   their licence files in `/usr/local/lib/python3.12/site-packages/*.dist-info/`.
 
