@@ -20,6 +20,13 @@ display options will follow.
 - Site: `python -m meteogram.site --config site.toml --out _site` renders every
   `[[location]]` (PNG, SVG, HTML) plus `index.html`. It exits 1 if any location fails, so
   `.github/workflows/pages.yml` does not deploy a partial site.
+- Docker: `docker compose up --build -d` serves the site for `./site.toml` on
+  http://localhost:8000. The image (`Dockerfile`) builds the site once at container start
+  for `/app/site.toml`, then serves it with `http.server`, also when some locations
+  failed; a restart refreshes it. `compose.ghcr.yaml` runs the published
+  `ghcr.io/marcuslabib/meteo` image with an inline `site.toml` and needs no clone.
+  `.github/workflows/image.yml` smoke-tests the image (live API) and pushes it from `main`
+  for amd64 and arm64.
 
 Live runs need network access to `ensemble-api.open-meteo.com`. HTTP responses are cached
 for 1 h in `.cache/`; `--no-cache` bypasses it.
@@ -117,7 +124,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   - Before supporting a model from a new provider, add its credit to `DATA_SOURCES` in
     `models.py` and check its licence on https://open-meteo.com/en/licence.
   - Never vendor third-party code or bundle plotly.js (`include_plotlyjs="cdn"`) without
-    updating `NOTICE.md`.
+    updating `NOTICE.md`. The Docker image does redistribute the base image and the
+    dependencies; `NOTICE.md` lists where their licences are inside it.
 - Comments: default to none. A comment must say something the code, names, and the
   callee's docs don't: a non-obvious *why*, an invariant, a unit, or a surprising
   behaviour. Never write comments that justify a change to a reviewer; that belongs in
