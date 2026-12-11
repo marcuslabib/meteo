@@ -1,7 +1,7 @@
 # Locations published on the GitHub Pages site (python -m meteogram.site).
 # This file is public: prefer town names and coordinates over home addresses.
 # Each location costs about (variables x members) / 10 of the 10 000 free Open-Meteo
-# calls per day, per build; with the defaults below (6 variables, 102 members) about 61.
+# calls per day, per build; with the defaults below (7 variables, 102 members) about 71.
 # Met Office models (ukmo_*) are CC BY-SA 4.0: adding one makes the published charts
 # CC BY-SA 4.0 instead of CC BY 4.0.
 
@@ -15,16 +15,8 @@ models = [
 # Accumulate precipitation from this time on ("2026-12-12 13:00" is read as local time of
 # the location). Ignored, as if not set, while it lies outside the forecast.
 precip_from = "2026-12-12T12:00Z"
-# Also available: "snowfall_accumulated".
-panels = [
-    "temperature",
-    "precipitation_probability",
-    "precipitation_accumulated",
-    "cloud_cover",
-    "wind_speed",
-    "wind_gusts",
-    "pressure",
-]
+# panels = ["temperature", "precipitation_probability", "precipitation_accumulated",
+#           "snowfall_accumulated", "cloud_cover", "wind_speed", "wind_gusts", "pressure"]
 
 # name is optional; without it the location is titled by its coordinates.
 [[location]]

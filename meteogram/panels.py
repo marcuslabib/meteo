@@ -184,9 +184,11 @@ DEFAULT_PANELS = (
     "temperature",
     "precipitation_probability",
     "precipitation_accumulated",
+    "snowfall_accumulated",
     "cloud_cover",
     "wind_speed",
     "wind_gusts",
+    "pressure",
 )
 
 

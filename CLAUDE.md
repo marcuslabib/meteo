@@ -65,7 +65,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - The data is licensed CC BY 4.0: keep the Open-Meteo attribution in every figure.
 - Call cost: the free tier allows 10 000 calls/day, and one ensemble request counts as
   about (variables × total members) / 10 calls (see the `X-RateLimit-Cost` response
-  header). The default request (5 variables, 71 members) costs ≈ 36.
+  header). The default request (7 variables, 71 members) costs ≈ 50.
 - The API sends `access-control-allow-origin: *`, so browser pages can call it directly.
 - Run times come from `/data/{domain}/static/meta.json`, and domain names do not always
   match API model names: `dwd_icon_d2_eps` is served from `dwd_icon_d2_eps_native` (the
