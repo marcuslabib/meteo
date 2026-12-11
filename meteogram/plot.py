@@ -12,7 +12,6 @@ from zoneinfo import ZoneInfo
 import matplotlib.dates as mdates
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
@@ -25,25 +24,13 @@ from meteogram.panels import (
     PanelData,
     RenderOptions,
     Spread,
-    Strip,
     build_panel,
     footer,
     heading,
     legend_label,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import (
-    AXIS,
-    BAND_ALPHA,
-    CLOUD_CLEAR,
-    CLOUD_OVERCAST,
-    GRID,
-    INK,
-    INK_SECONDARY,
-    NIGHT,
-)
-
-CLOUD_CMAP = LinearSegmentedColormap.from_list("cloud", [CLOUD_CLEAR, CLOUD_OVERCAST])
+from meteogram.theme import AXIS, BAND_ALPHA, GRID, INK, INK_SECONDARY, NIGHT
 
 LINE_WIDTH = 1.6
 TITLE_INCHES = 0.4
@@ -82,13 +69,10 @@ def render(
 
     for ax, panel in zip(axes, panels, strict=True):
         _style_panel(ax, panel)
-        if panel.strips:
-            _draw_strips(ax, panel.strips, styles)
-        else:
-            _draw_lines(ax, panel, styles)
-            _scale_y(ax, panel)
-            for start, end in nights:
-                ax.axvspan(start, end, color=NIGHT, lw=0, zorder=0)
+        _draw_lines(ax, panel, styles)
+        _scale_y(ax, panel)
+        for start, end in nights:
+            ax.axvspan(start, end, color=NIGHT, lw=0, zorder=0)
         if panel.reference is not None:
             ax.axvline(panel.reference, color=INK_SECONDARY, lw=1, zorder=4)
         if show_now:
@@ -143,41 +127,6 @@ def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> No
             )
     for line in ax.get_lines():
         line.set_linewidth(LINE_WIDTH)
-
-
-def _draw_strips(ax: Axes, strips: list[Strip], styles: dict[str, ModelStyle]) -> None:
-    rows = len(strips)
-    for row, strip in enumerate(strips):
-        bottom = rows - 1 - row + 0.1
-        times = strip.values.index
-        half_hour = pd.Timedelta(minutes=30)
-        edges = times.append(times[-1:] + 2 * half_hour) - half_hour
-        ax.pcolormesh(
-            mdates.date2num(edges.to_pydatetime()),
-            [bottom, bottom + 0.8],
-            strip.values.to_numpy()[None, :],
-            cmap=CLOUD_CMAP,
-            vmin=0,
-            vmax=100,
-            shading="flat",
-        )
-        ax.axhspan(bottom, bottom + 0.8, fill=False, edgecolor=AXIS, lw=0.6)
-        ax.text(
-            0.003,
-            bottom + 0.4,
-            styles[strip.model].label,
-            transform=ax.get_yaxis_transform(),
-            va="center",
-            ha="left",
-            fontsize=7,
-            color=INK,
-            bbox={"boxstyle": "square,pad=0.15", "fc": "white", "ec": "none", "alpha": 0.8},
-            zorder=5,
-        )
-    ax.set_ylim(0, rows)
-    ax.set_yticks([])
-    ax.grid(False, axis="y")
-    ax.spines["left"].set_visible(False)
 
 
 def _style_panel(ax: Axes, panel: PanelData) -> None:

@@ -7,11 +7,9 @@ import pytest
 from meteogram.models import assign_styles
 from meteogram.panels import (
     PANELS,
-    STRIP_ROW_HEIGHT,
     Curve,
     RenderOptions,
     Spread,
-    Strip,
     build_panel,
     footer,
     legend_label,
@@ -27,12 +25,16 @@ def test_every_panel_has_one_layer_per_model_and_a_resolved_title(sample, key):
     assert "{" not in panel.title
 
 
-def test_cloud_cover_is_one_mean_strip_per_model(sample):
+def test_cloud_cover_is_an_ensemble_spread_in_percent(sample):
     panel = build_panel("cloud_cover", sample, RenderOptions())
-    assert all(isinstance(layer, Strip) for layer in panel.layers)
-    assert panel.height == pytest.approx(0.25 + STRIP_ROW_HEIGHT * len(sample.models))
-    values = panel.layers[0].values.dropna()
-    assert values.between(0, 100).all()
+    assert all(isinstance(layer, Spread) for layer in panel.layers)
+    assert panel.unit == "%"
+    assert panel.y_range == (-4, 104)
+    for layer in panel.layers:
+        frame = pd.concat([layer.low, layer.median, layer.high], axis=1).dropna()
+        assert frame.stack().between(0, 100).all()
+        assert (frame.iloc[:, 0] <= frame.iloc[:, 1]).all()
+        assert (frame.iloc[:, 1] <= frame.iloc[:, 2]).all()
 
 
 def test_precipitation_probability_is_an_hourly_step_curve_in_percent(sample):

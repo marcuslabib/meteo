@@ -5,12 +5,13 @@ side by side. Data comes from the
 [Open-Meteo ensemble API](https://open-meteo.com/en/docs/ensemble-api).
 
 Each panel shows, per model, the ensemble median (line) and the 10–90 % member
-range (shading), hourly and in local time, with night shaded grey:
+range (shading), hourly and in local time, with night shaded grey (precipitation
+probability is one line per model):
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h
 - accumulated precipitation
-- cloud cover: one strip per model, the ensemble mean (light = clear, dark = overcast)
+- cloud cover
 - 10 m wind speed and gusts
 - optional: accumulated snowfall, sea-level pressure
 

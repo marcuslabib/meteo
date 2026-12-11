@@ -17,11 +17,12 @@ def test_writes_page_with_one_legend_entry_per_model(sample, tmp_path):
     assert len(fig.layout.annotations) >= len(DEFAULT_PANELS)
 
 
-def test_cloud_cover_is_a_heatmap_with_a_row_per_model(sample, tmp_path):
+def test_cloud_cover_is_a_band_and_median_per_model_on_a_percent_axis(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["cloud_cover"], now=BEFORE_SAMPLE)
-    (heatmap,) = [trace for trace in fig.data if trace.type == "heatmap"]
-    assert len(heatmap.y) == len(sample.models)
-    assert not [shape for shape in fig.layout.shapes if shape.type == "rect"]
+    assert len(fig.data) == 3 * len(sample.models_for("cloud_cover"))
+    assert [trace.type for trace in fig.data] == ["scatter"] * len(fig.data)
+    assert list(fig.layout.yaxis.range) == [-4, 104]
+    assert [shape for shape in fig.layout.shapes if shape.type == "rect"]
 
 
 def test_line_panels_get_night_shading_and_the_reference_marker(sample, tmp_path):

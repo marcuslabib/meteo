@@ -22,23 +22,13 @@ from meteogram.panels import (
     PanelData,
     RenderOptions,
     Spread,
-    Strip,
     build_panel,
     footer,
     heading,
     legend_label,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import (
-    AXIS,
-    BAND_ALPHA,
-    CLOUD_CLEAR,
-    CLOUD_OVERCAST,
-    GRID,
-    INK,
-    INK_SECONDARY,
-    NIGHT,
-)
+from meteogram.theme import AXIS, BAND_ALPHA, GRID, INK, INK_SECONDARY, NIGHT
 
 FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 PANEL_PX = 210
@@ -97,22 +87,19 @@ def render_html(
     in_legend: set[str] = set()
     for row, panel in enumerate(panels, start=1):
         axis = "" if row == 1 else str(row)
-        if panel.strips:
-            _add_strips(fig, row, axis, panel.strips, styles)
-        else:
-            for layer in panel.layers:
-                _add_layer(fig, row, layer, panel, ensemble, styles[layer.model], in_legend)
-            _scale_y(fig, row, panel)
-            for start, end in nights:
-                fig.add_vrect(
-                    x0=_wall(start),
-                    x1=_wall(end),
-                    row=row,
-                    col=1,
-                    fillcolor=NIGHT,
-                    line_width=0,
-                    layer="below",
-                )
+        for layer in panel.layers:
+            _add_layer(fig, row, layer, panel, ensemble, styles[layer.model], in_legend)
+        _scale_y(fig, row, panel)
+        for start, end in nights:
+            fig.add_vrect(
+                x0=_wall(start),
+                x1=_wall(end),
+                row=row,
+                col=1,
+                fillcolor=NIGHT,
+                line_width=0,
+                layer="below",
+            )
         markers = [(panel.reference, INK_SECONDARY, "solid")]
         if ensemble.time[0] <= now <= ensemble.time[-1]:
             markers.append((pd.Timestamp(now), INK, "dot"))
@@ -301,43 +288,6 @@ def _add_layer(
         row=row,
         col=1,
     )
-
-
-def _add_strips(
-    fig: go.Figure, row: int, axis: str, strips: list[Strip], styles: dict[str, ModelStyle]
-) -> None:
-    labels = [styles[strip.model].label for strip in strips]
-    fig.add_trace(
-        go.Heatmap(
-            x=_wall(strips[0].values.index),
-            y=labels,
-            z=np.vstack([strip.values.to_numpy() for strip in strips]),
-            zmin=0,
-            zmax=100,
-            colorscale=[[0, CLOUD_CLEAR], [1, CLOUD_OVERCAST]],
-            showscale=False,
-            ygap=3,
-            hoverongaps=False,
-            hovertemplate="%{y}: %{z:.0f} %<extra></extra>",
-        ),
-        row=row,
-        col=1,
-    )
-    fig.update_yaxes(
-        row=row, col=1, autorange="reversed", showticklabels=False, showgrid=False, ticks=""
-    )
-    for label in labels:
-        fig.add_annotation(
-            text=label,
-            x=0.003,
-            xref=f"x{axis} domain",
-            y=label,
-            yref=f"y{axis}",
-            xanchor="left",
-            showarrow=False,
-            font={"size": 10, "color": INK},
-            bgcolor="rgba(255,255,255,0.8)",
-        )
 
 
 def _scale_y(fig: go.Figure, row: int, panel: PanelData) -> None:

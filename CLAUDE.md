@@ -33,8 +33,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
 - `meteogram/models.py`: model labels, colour per model family, line style per variant.
 - `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
-  (`Spread` = median + band, `Curve`, `Strip` = heat-strip row) plus title, unit and
-  y-axis hints as `PanelData`; also legend, heading and footer texts.
+  (`Spread` = median + band, `Curve`) plus title, unit and y-axis hints as `PanelData`;
+  also legend, heading and footer texts.
 - `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
@@ -85,7 +85,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 
 - New panel: add a `Panel` to `PANELS` in `panels.py`, listing the variables it needs.
   The CLI requests the union of variables over the selected panels. Both renderers
-  handle `Spread`/`Curve`/`Strip`; a new layer type needs code in both.
+  handle `Spread`/`Curve`; a new layer type needs code in both.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
   config expires instead of breaking later site builds. Unparseable values are errors.
