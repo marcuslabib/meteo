@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from meteogram.html import render_html
+from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, page_notes, render_html
 from meteogram.panels import DEFAULT_PANELS, RenderOptions
 
 BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
@@ -43,6 +43,20 @@ def test_times_are_local_wall_clock(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["temperature"], now=BEFORE_SAMPLE)
     first = fig.data[0].x[0]
     assert str(first).startswith("2026-12-11T00:00") or str(first).startswith("2026-12-11 00:00")
+
+
+def test_page_has_title_ecmwf_statement_and_disclaimer(sample, tmp_path):
+    path = tmp_path / "m.html"
+    render_html(sample, path, ["temperature"], title="A < B", now=BEFORE_SAMPLE)
+    page = path.read_text()
+    assert "<title>A &lt; B</title>" in page
+    assert ECMWF_STATEMENT in page
+    assert DISCLAIMER_HTML in page
+
+
+def test_ecmwf_statement_only_when_ecmwf_data_is_shown():
+    assert ECMWF_STATEMENT in page_notes(["ecmwf_aifs025_ensemble", "gfs_seamless"])
+    assert page_notes(["gfs_seamless"]) == DISCLAIMER_HTML
 
 
 def test_footer_links_provider_and_licences(sample, tmp_path):

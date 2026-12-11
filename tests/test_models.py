@@ -2,12 +2,20 @@ from meteogram.api import DEFAULT_MODELS
 from meteogram.models import PALETTE, assign_styles, chart_licence, data_sources
 
 
-def test_default_models_colour_by_family_and_vary_line_style_within_family():
-    styles = assign_styles(DEFAULT_MODELS)
+def test_colour_by_family_and_line_style_by_variant_within_family():
+    styles = assign_styles(
+        [
+            "dwd_icon_d2_eps_native",
+            "dwd_icon_d2_eps",
+            "ecmwf_ifs_europe_ensemble",
+            "ncep_gefs_seamless",
+        ]
+    )
     native, regridded = styles["dwd_icon_d2_eps_native"], styles["dwd_icon_d2_eps"]
     assert native.color == regridded.color == PALETTE[0]
     assert native.linestyle != regridded.linestyle
     assert styles["ecmwf_ifs_europe_ensemble"].color == PALETTE[1]
+    assert styles["ncep_gefs_seamless"].color == PALETTE[2]
 
 
 def test_colour_follows_the_model_not_its_position():

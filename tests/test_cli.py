@@ -1,6 +1,8 @@
 import pandas as pd
 import pytest
+import requests
 
+from meteogram import api
 from meteogram.cli import main
 from meteogram.panels import PANELS
 
@@ -34,6 +36,20 @@ def test_unknown_panel_is_a_usage_error(sample_path):
     with pytest.raises(SystemExit) as exc:
         main(["--input", str(sample_path), "--panels", "temperature,humidity"])
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "error",
+    [api.OpenMeteoError("Cannot initialize model 'nope'"), requests.ConnectionError("offline")],
+)
+def test_download_failure_is_reported_without_traceback(tmp_path, monkeypatch, capsys, error):
+    def fail(*args):
+        raise error
+
+    monkeypatch.setattr(api, "fetch_ensemble", fail)
+    assert main(["--no-cache", "-o", str(tmp_path / "m.png")]) == 1
+    assert capsys.readouterr().err == f"meteogram: error: {error}\n"
+    assert not (tmp_path / "m.png").exists()
 
 
 def test_latitude_without_longitude_is_a_usage_error():

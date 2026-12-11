@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from meteogram.ensemble import Ensemble
-from meteogram.models import ModelStyle, assign_styles
+from meteogram.models import ModelStyle, assign_styles, data_sources
 from meteogram.panels import (
     BAND,
     DEFAULT_PANELS,
@@ -50,6 +51,17 @@ LINKS = {
     "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
     "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
 }
+
+ECMWF_STATEMENT = (
+    "This service is based on data and products of the European Centre for Medium-Range "
+    "Weather Forecasts (ECMWF). ECMWF does not accept any liability whatsoever for any error "
+    "or omission in the data, their availability, or for any loss or damage arising from "
+    "their use."
+)
+DISCLAIMER_HTML = (
+    "Not an official weather forecast. Provided as is, without any warranty; "
+    "do not rely on it for safety-relevant decisions."
+)
 
 
 def render_html(
@@ -177,14 +189,40 @@ def render_html(
         font={"size": 11, "color": INK_SECONDARY},
     )
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.write_html(
-        path,
+    chart = fig.to_html(
+        full_html=False,
         include_plotlyjs="cdn",
-        full_html=True,
         config={"displaylogo": False, "responsive": True},
     )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_page(title, chart, page_notes(ensemble.models)), encoding="utf-8")
     return fig
+
+
+def page_notes(models: Sequence[str]) -> str:
+    """ECMWF's statement where ECMWF data is shown, then the disclaimer."""
+    notes = [ECMWF_STATEMENT] if "ECMWF" in data_sources(models) else []
+    return " ".join([*notes, DISCLAIMER_HTML])
+
+
+def _page(title: str, chart: str, notes: str) -> str:
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)}</title>
+<style>
+  body {{ margin: 8px; font-family: {FONT}; }}
+  .note {{ margin: 0 20px 1rem 60px; color: {INK_SECONDARY}; font-size: 11px; }}
+</style>
+</head>
+<body>
+{chart}
+<p class="note">{notes}</p>
+</body>
+</html>
+"""
 
 
 def credit_links(text: str) -> str:

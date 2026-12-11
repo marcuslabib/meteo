@@ -20,7 +20,6 @@ META_URL = "https://ensemble-api.open-meteo.com/data/{domain}/static/meta.json"
 
 DEFAULT_MODELS = (
     "dwd_icon_d2_eps_native",
-    "dwd_icon_d2_eps",
     "ecmwf_ifs_europe_ensemble",
 )
 

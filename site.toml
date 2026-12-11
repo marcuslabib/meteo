@@ -1,7 +1,7 @@
 # Locations published on the GitHub Pages site (python -m meteogram.site).
 # This file is public: prefer town names and coordinates over home addresses.
 # Each location costs about (variables x members) / 10 of the 10 000 free Open-Meteo
-# calls per day, per build; with the defaults below that is about 61.
+# calls per day, per build; with the defaults below that is about 51.
 # Met Office models (ukmo_*) are CC BY-SA 4.0: adding one makes the published charts
 # CC BY-SA 4.0 instead of CC BY 4.0.
 
@@ -9,7 +9,6 @@
 days = 3
 models = [
     "dwd_icon_d2_eps_native",
-    "dwd_icon_d2_eps",
     "ecmwf_ifs_europe_ensemble",
     "gfs_seamless",
 ]

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 # Fixed categorical order; slots 1-3 stay distinguishable (incl. colour-vision deficiency)
-# when every pair can overlap, so the common families get those slots.
+# when every pair can overlap, so the families of the default and published models get them.
 PALETTE = (
     "#257de0",  # blue
     "#f47230",  # orange
@@ -32,8 +32,8 @@ _FAMILIES: tuple[tuple[str, tuple[str, ...], int], ...] = (
     ("meteoswiss", ("meteoswiss",), 7),
     ("dwd_icon", ("icon",), 0),
     ("ecmwf_ifs", ("ecmwf", "ifs"), 1),
-    ("ukmo", ("ukmo",), 2),
-    ("ncep_gefs", ("gefs", "gfs", "ncep"), 3),
+    ("ncep_gefs", ("gefs", "gfs", "ncep"), 2),
+    ("ukmo", ("ukmo",), 3),
     ("cmc_gem", ("gem",), 5),
     ("bom_access", ("bom", "access"), 6),
 )

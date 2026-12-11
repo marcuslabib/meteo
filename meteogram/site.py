@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 
 from meteogram import api
-from meteogram.html import credit_links, render_html
+from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, credit_links, render_html
 from meteogram.models import data_sources
 from meteogram.panels import (
     DEFAULT_PANELS,
@@ -27,6 +27,7 @@ from meteogram.panels import (
     RenderOptions,
     data_credit,
     format_coords,
+    missing_variables,
     parse_local_time,
     required_variables,
     resolve_precip_from,
@@ -118,6 +119,10 @@ def build_site(
         except (api.OpenMeteoError, requests.RequestException, ValueError) as exc:
             failures.append(f"{location.name}: {exc}")
             continue
+        missing = missing_variables(ensemble, location.panels)
+        if missing:
+            failures.append(f"{location.name}: data has no {', '.join(missing)}")
+            continue
         options = RenderOptions(precip_from=resolve_precip_from(location.precip_from, ensemble))
         if location.precip_from is not None and options.precip_from is None:
             print(f"{location.name}: precip_from {location.precip_from} is outside the forecast")
@@ -178,25 +183,11 @@ the 10–90 % range of the members. Click a chart for the interactive version.</
 """
 
 
-ECMWF_STATEMENT = (
-    "This service is based on data and products of the European Centre for Medium-Range "
-    "Weather Forecasts (ECMWF). ECMWF does not accept any liability whatsoever for any error "
-    "or omission in the data, their availability, or for any loss or damage arising from "
-    "their use."
-)
-
-
 def attribution_html(models: Sequence[str]) -> str:
     text = credit_links(html.escape(data_credit(models), quote=False)) + "."
     if "ECMWF" in data_sources(models):
         text += f" {ECMWF_STATEMENT}"
     return text
-
-
-DISCLAIMER_HTML = (
-    "Not an official weather forecast. Provided as is, without any warranty; "
-    "do not rely on it for safety-relevant decisions."
-)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

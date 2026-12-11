@@ -65,13 +65,16 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - The data is licensed CC BY 4.0: keep the Open-Meteo attribution in every figure.
 - Call cost: the free tier allows 10 000 calls/day, and one ensemble request counts as
   about (variables × total members) / 10 calls (see the `X-RateLimit-Cost` response
-  header). The default request (5 variables, 91 members) costs ≈ 46.
+  header). The default request (5 variables, 71 members) costs ≈ 36.
 - The API sends `access-control-allow-origin: *`, so browser pages can call it directly.
 - Run times come from `/data/{domain}/static/meta.json`, and domain names do not always
   match API model names: `dwd_icon_d2_eps` is served from `dwd_icon_d2_eps_native` (the
   same-named domain stopped updating in 2026-10), and `ecmwf_ifs_europe_ensemble` has
   metadata only under `ecmwf_ifs_europe_ensemble_mean`. The mapping is `RUN_DOMAINS`
   in `api.py`; stale metadata is ignored, and seamless blends get no run time.
+- `dwd_icon_d2_eps` (regridded) returns exactly the same values as `dwd_icon_d2_eps_native`
+  (checked 2026-12-11 at two points), so defaults and `site.toml` request only the native
+  one; requesting both only doubles the ICON-D2 cost.
 - `tests/data/ensemble_4models.json` is a real `--save-raw` response for 50.93°N 7.07°E
   from 2026-12-11 13:59 CET (ICON-D2 native + regridded, ECMWF IFS ENS Europe, GEFS
   seamless, which comes back as `ncep_gefs_seamless` without a run time) with all 7
@@ -92,22 +95,25 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   the top on purpose, to zoom in on that window.
 - Colours are fixed per model family in `models.py`, never assigned by position.
   Only the first three palette slots stay distinguishable (including for colour-vision
-  deficiency) when every pair can overlap; beyond that, line style and the legend
-  carry identity.
+  deficiency) when every pair can overlap, so they go to the families used by default
+  and on the site (DWD ICON, ECMWF IFS, NCEP GEFS); beyond that, line style and the
+  legend carry identity.
 - After changing a plot, render it (use `--input` with the fixture when offline) and
   look at the PNG before calling the change done. For HTML, screenshot it with headless
   Chrome (`--headless=new --screenshot=… --virtual-time-budget=8000 file://…`); the page
   needs `cdn.plot.ly`.
 - plotly.js has no time zones: the HTML renderer passes local wall-clock times (zone
   dropped), so the hour repeated at the autumn DST change overlaps.
-- Python ≥ 3.11; keep the code working on pandas 2.x and 3.x.
+- Tested versions: only what CI installs, i.e. Python 3.12 and the latest release of each
+  dependency. Older versions are not tested, and keeping them working is not a goal.
 - Licensing: code is 0BSD (`LICENSE`). Weather data, `tests/data/` and generated charts
   are CC BY 4.0; see `NOTICE.md`.
   - Met Office data (`ukmo_*`) is CC BY-SA 4.0. `chart_licence()` then marks the chart
     CC BY-SA, so keep Met Office models out of `DEFAULT_MODELS`, `site.toml` and
     `tests/data/`.
   - Never drop or shorten the data credit: chart footers, HTML links, the site footer,
-    and the ECMWF statement on the site whenever ECMWF data is shown.
+    and the ECMWF statement on every HTML page (index and chart pages) that shows ECMWF
+    data. HTML pages also carry the "not an official forecast" disclaimer.
   - Before supporting a model from a new provider, add its credit to `DATA_SOURCES` in
     `models.py` and check its licence on https://open-meteo.com/en/licence.
   - Never vendor third-party code or bundle plotly.js (`include_plotlyjs="cdn"`) without

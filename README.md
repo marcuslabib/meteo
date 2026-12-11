@@ -49,8 +49,8 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 `python -m meteogram.site` renders every location in [`site.toml`](site.toml) as PNG,
 SVG and interactive HTML, plus an `index.html`, into `_site/`. The
 [Pages workflow](.github/workflows/pages.yml) does this on every push to `main` and when
-started by hand (Actions → Pages → Run workflow), then publishes the result on GitHub Pages. If any location fails, nothing is
-published and the previous version stays online.
+started by hand (Actions → Pages → Run workflow), then publishes the result on GitHub
+Pages. If any location fails, nothing is published and the previous version stays online.
 
 To add a place, append a `[[location]]` with `lat`, `lon` and optionally `name` to
 `site.toml`. `[defaults]` sets `days`, `models`, `panels` and `precip_from` for all
@@ -64,6 +64,9 @@ once the date drops out of the forecast, the charts accumulate from the start ag
 pytest
 ruff check . && ruff format --check .
 ```
+
+CI runs these on Python 3.12 with the latest release of each dependency; no other
+versions are tested.
 
 ## Licence
 

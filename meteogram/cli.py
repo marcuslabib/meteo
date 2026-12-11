@@ -7,6 +7,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+import requests
+
 from meteogram import api
 from meteogram.ensemble import parse
 from meteogram.panels import (
@@ -14,6 +16,7 @@ from meteogram.panels import (
     PANELS,
     RenderOptions,
     format_coords,
+    missing_variables,
     required_variables,
     resolve_precip_from,
 )
@@ -96,14 +99,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         ensemble.runs = runs
     else:
         session = api.make_session(cache_dir=None if args.no_cache else Path(".cache"))
-        params, payload, ensemble = api.fetch_ensemble(
-            lat, lon, required_variables(args.panels), args.models, args.days, session
-        )
+        try:
+            params, payload, ensemble = api.fetch_ensemble(
+                lat, lon, required_variables(args.panels), args.models, args.days, session
+            )
+        except (api.OpenMeteoError, requests.RequestException, ValueError) as exc:
+            print(f"{parser.prog}: error: {exc}", file=sys.stderr)
+            return 1
 
     if args.save_raw:
         api.save_response(args.save_raw, params, payload, ensemble.runs)
 
-    missing = [v for v in required_variables(args.panels) if v not in ensemble.data]
+    missing = missing_variables(ensemble, args.panels)
     if missing:
         parser.error(f"data has no {', '.join(missing)}; pick other --panels")
 

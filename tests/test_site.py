@@ -85,6 +85,16 @@ def test_build_writes_pages_and_reports_failed_locations(sample, tmp_path, monke
     assert "https://github.com/someone/meteo" in index
 
 
+def test_location_whose_data_lacks_a_panel_variable_fails_alone(sample, tmp_path, monkeypatch):
+    del sample.data["wind_gusts_10m"]
+    monkeypatch.setattr(api, "fetch_ensemble", lambda *args: ({}, {}, sample))
+    gusts = site.Location(name="Gusts", slug="gusts", latitude=0, longitude=0)
+    temperature = replace(gusts, name="Temp", slug="temp", panels=("temperature",))
+    assert site.build_site([gusts, temperature], tmp_path) == ["Gusts: data has no wind_gusts_10m"]
+    assert (tmp_path / "temp.html").exists()
+    assert not (tmp_path / "gusts.png").exists()
+
+
 def test_names_are_escaped_in_the_index():
     location = site.Location(name="<b>X</b>", slug="x", latitude=0, longitude=0)
     page = site.index_html([location], datetime(2026, 12, 11, tzinfo=UTC), None)

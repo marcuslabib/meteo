@@ -59,11 +59,12 @@ from PyPI, each under its own licence:
 | [plotly](https://plotly.com/python/) | HTML charts | MIT |
 | [requests](https://requests.readthedocs.io/) | HTTP | Apache-2.0 |
 | [requests-cache](https://requests-cache.readthedocs.io/) | HTTP cache | BSD-2-Clause |
+| [urllib3](https://urllib3.readthedocs.io/) | HTTP retries | MIT |
 | [pytest](https://pytest.org/), [ruff](https://docs.astral.sh/ruff/) | development | MIT |
 | [hatchling](https://hatch.pypa.io/) | packaging | MIT |
 
-Their own dependencies come with their own licences, for example urllib3 (MIT),
-certifi (MPL-2.0), pillow (MIT-CMU) and tzdata (Apache-2.0).
+Their own dependencies come with their own licences, for example certifi (MPL-2.0),
+pillow (MIT-CMU) and tzdata (Apache-2.0).
 
 **In generated output:**
 - **plotly.js:** the HTML pages load it from `cdn.plot.ly` (MIT, © Plotly, Inc.). It is

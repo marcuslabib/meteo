@@ -15,6 +15,8 @@ from meteogram.stats import accumulate, exceedance_probability, quantiles
 BAND = (0.1, 0.9)
 PRECIP_THRESHOLD_MM = 0.1
 PRECIP_SCALE_HOURS = 12
+ZOOM_MIN_TOP = 0.1
+"""Panel unit: 0.1 mm of rain, or 0.1 cm of snow (Open-Meteo: 7 cm snow = 10 mm water)."""
 STRIP_ROW_HEIGHT = 0.14
 
 
@@ -213,6 +215,10 @@ def required_variables(panel_keys: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(v for key in panel_keys for v in PANELS[key].variables))
 
 
+def missing_variables(ensemble: Ensemble, panel_keys: Sequence[str]) -> list[str]:
+    return [v for v in required_variables(panel_keys) if v not in ensemble.data]
+
+
 def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelData:
     panel = PANELS[key]
     layers = panel.build(ensemble, options)
@@ -240,7 +246,7 @@ def _zoom_top(layers: list[Layer], start: pd.Timestamp) -> float | None:
     top = pd.concat(highs).max()
     # Sums only grow, so the highest band fills the panel exactly at ``end`` and runs off
     # the top afterwards.
-    return max(float(top), PRECIP_THRESHOLD_MM) if pd.notna(top) else None
+    return max(float(top), ZOOM_MIN_TOP) if pd.notna(top) else None
 
 
 def legend_label(ensemble: Ensemble, model: str, style: ModelStyle) -> str:

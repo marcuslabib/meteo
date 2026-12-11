@@ -1,4 +1,4 @@
-"""Render a multi-panel ensemble meteogram as a PNG with matplotlib."""
+"""Render a multi-panel ensemble meteogram as PNG, SVG or PDF with matplotlib."""
 
 from __future__ import annotations
 
