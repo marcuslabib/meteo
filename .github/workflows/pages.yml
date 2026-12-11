@@ -1,9 +1,9 @@
 name: Pages
 
 on:
-  schedule:
-    # Every 3 h, off the full hour: scheduled runs are often delayed at :00.
-    - cron: "23 */3 * * *"
+  # schedule:
+  #   # Every 3 h, off the full hour: scheduled runs are often delayed at :00.
+  #   - cron: "23 */3 * * *"
   push:
     branches: [main]
   workflow_dispatch:

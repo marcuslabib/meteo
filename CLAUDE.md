@@ -85,7 +85,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   handle `Spread`/`Curve`/`Strip`; a new layer type needs code in both.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
-  config expires instead of breaking the scheduled build. Unparseable values are errors.
+  config expires instead of breaking later site builds. Unparseable values are errors.
   Inside the forecast, the accumulated-precipitation panel restarts each member's sum at 0
   at that hour, leaves earlier hours empty, and sets the y-axis top to the highest
   10–90 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off

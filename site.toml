@@ -23,3 +23,8 @@ precip_from = "2026-12-12T12:00Z"
 [[location]]
 lat = 50.93
 lon = 7.07
+
+[[location]]
+name = "Siegburg Marktplatz"
+lat = 50.80
+lon = 7.20
