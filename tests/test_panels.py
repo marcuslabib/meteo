@@ -1,0 +1,96 @@
+import re
+from datetime import UTC, datetime
+
+import pandas as pd
+import pytest
+
+from meteogram.models import assign_styles
+from meteogram.panels import (
+    PANELS,
+    STRIP_ROW_HEIGHT,
+    Curve,
+    RenderOptions,
+    Spread,
+    Strip,
+    build_panel,
+    footer,
+    legend_label,
+    parse_local_time,
+    resolve_precip_from,
+)
+
+
+@pytest.mark.parametrize("key", list(PANELS))
+def test_every_panel_has_one_layer_per_model_and_a_resolved_title(sample, key):
+    panel = build_panel(key, sample, RenderOptions())
+    assert [layer.model for layer in panel.layers] == sample.models
+    assert "{" not in panel.title
+
+
+def test_cloud_cover_is_one_mean_strip_per_model(sample):
+    panel = build_panel("cloud_cover", sample, RenderOptions())
+    assert all(isinstance(layer, Strip) for layer in panel.layers)
+    assert panel.height == pytest.approx(0.25 + STRIP_ROW_HEIGHT * len(sample.models))
+    values = panel.layers[0].values.dropna()
+    assert values.between(0, 100).all()
+
+
+def test_precipitation_probability_is_an_hourly_step_curve_in_percent(sample):
+    panel = build_panel("precipitation_probability", sample, RenderOptions())
+    assert all(isinstance(layer, Curve) and layer.hourly_sum for layer in panel.layers)
+    assert panel.unit == "%"
+    assert panel.y_range == (-4, 104)
+
+
+def test_precip_from_only_affects_accumulation_panels(sample):
+    options = RenderOptions(precip_from=sample.time[30])
+    accumulated = build_panel("snowfall_accumulated", sample, options)
+    assert accumulated.reference == sample.time[30]
+    assert accumulated.y_top is not None
+    assert "since" in accumulated.title
+    gusts = build_panel("wind_gusts", sample, options)
+    assert gusts.reference is None
+    assert gusts.y_top is None
+    assert all(isinstance(layer, Spread) for layer in gusts.layers)
+
+
+def test_legend_label_shows_members_and_run_time(sample):
+    styles = assign_styles(sample.models)
+    label = legend_label(sample, "dwd_icon_d2_eps", styles["dwd_icon_d2_eps"])
+    assert re.fullmatch(r"DWD ICON-D2-EPS \(4\) · run \d\d\.\d\d\. \d\dZ", label)
+    gefs = legend_label(sample, "ncep_gefs_seamless", styles["ncep_gefs_seamless"])
+    assert gefs == "NCEP GEFS seamless (4)"
+    sample.runs.clear()
+    assert legend_label(sample, "dwd_icon_d2_eps", styles["dwd_icon_d2_eps"]) == (
+        "DWD ICON-D2-EPS (4)"
+    )
+
+
+def test_footer_credits_open_meteo_and_the_upstream_providers_of_the_shown_models(sample):
+    legend, credit = footer(sample).split("\n")
+    assert "grid point" in legend
+    assert credit.startswith("Weather data by Open-Meteo.com (CC BY 4.0), based on data from")
+    assert "based on data from Deutscher Wetterdienst, ECMWF, NOAA NCEP;" in credit
+    assert "Met Office" not in credit
+    assert credit.endswith("chart licensed CC BY 4.0")
+
+
+def test_parse_local_time_reads_times_without_offset_in_the_location_timezone():
+    expected = pd.Timestamp("2026-12-12 13:00", tz="Europe/Berlin")
+    assert parse_local_time("2026-12-12T12:00Z", "Europe/Berlin") == expected
+    assert parse_local_time("2026-12-12 13:00", "Europe/Berlin") == expected
+    assert parse_local_time(datetime(2026, 12, 12, 12, tzinfo=UTC), "Europe/Berlin") == expected
+    assert str(parse_local_time("now", "Europe/Berlin").tz) == "Europe/Berlin"
+
+
+@pytest.mark.parametrize("value", ["garbage", ""])
+def test_parse_local_time_rejects_non_times(value):
+    with pytest.raises(ValueError):
+        parse_local_time(value, "UTC")
+
+
+def test_precip_reference_snaps_to_the_hour_and_is_ignored_outside_the_forecast(sample):
+    assert resolve_precip_from(None, sample) is None
+    assert resolve_precip_from("2026-12-12T12:30Z", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-01 12:00", sample) is None
+    assert resolve_precip_from("2026-12-20 12:00", sample) is None

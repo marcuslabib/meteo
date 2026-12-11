@@ -1,0 +1,144 @@
+from dataclasses import replace
+from datetime import UTC, datetime
+
+import pytest
+
+from meteogram import api, site
+
+CONFIG = """
+[defaults]
+days = 2
+models = ["ecmwf_ifs025_ensemble"]
+
+[[location]]
+lat = 50.93
+lon = 7.07
+
+[[location]]
+name = "St. Moritz"
+slug = "moritz"
+lat = 46.5
+lon = 9.84
+days = 5
+panels = ["temperature"]
+"""
+
+
+def test_config_applies_defaults_and_names_unnamed_locations_by_coordinates():
+    grid, moritz = site.load_config(CONFIG)
+    assert (grid.name, grid.slug) == ("50.93°N 7.07°E", "50-93-n-7-07-e")
+    assert (grid.days, grid.models) == (2, ("ecmwf_ifs025_ensemble",))
+    assert grid.panels == site.DEFAULT_PANELS
+    assert (moritz.slug, moritz.days, moritz.panels) == ("moritz", 5, ("temperature",))
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("", "no \\[\\[location\\]\\]"),
+        (
+            '[[location]]\nname = "A"\nlat = 1\nlon = 1\npanels = ["humidity"]\n',
+            "unknown panel",
+        ),
+        (
+            '[[location]]\nname = "A b"\nlat = 1\nlon = 1\n'
+            '[[location]]\nname = "a-b"\nlat = 2\nlon = 2\n',
+            "duplicate",
+        ),
+    ],
+)
+def test_invalid_configs_are_rejected(text, message):
+    with pytest.raises(ValueError, match=message):
+        site.load_config(text)
+
+
+def test_slugify_transliterates_umlauts():
+    assert site.slugify("Düsseldorf Süd") == "duesseldorf-sued"
+
+
+def test_build_writes_pages_and_reports_failed_locations(sample, tmp_path, monkeypatch):
+    def fake_fetch(latitude, *args):
+        if latitude > 60:
+            raise api.OpenMeteoError("no data")
+        return {}, {}, sample
+
+    monkeypatch.setattr(api, "fetch_ensemble", fake_fetch)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "someone/meteo")
+    locations = site.load_config(
+        CONFIG.replace('days = 5\npanels = ["temperature"]', "lat = 69.6").replace(
+            "lat = 46.5\n", ""
+        )
+    )
+    failures = site.build_site(locations, tmp_path, now=datetime(2026, 12, 11, 12, tzinfo=UTC))
+
+    assert failures == ["St. Moritz: no data"]
+    assert {path.name for path in tmp_path.iterdir()} == {
+        "index.html",
+        "50-93-n-7-07-e.png",
+        "50-93-n-7-07-e.svg",
+        "50-93-n-7-07-e.html",
+    }
+    index = (tmp_path / "index.html").read_text()
+    assert 'href="50-93-n-7-07-e.html"' in index
+    assert "St. Moritz" not in index
+    assert "Open-Meteo.com" in index
+    assert "https://github.com/someone/meteo" in index
+
+
+def test_names_are_escaped_in_the_index():
+    location = site.Location(name="<b>X</b>", slug="x", latitude=0, longitude=0)
+    page = site.index_html([location], datetime(2026, 12, 11, tzinfo=UTC), None)
+    assert "<b>X</b>" not in page
+    assert "&lt;b&gt;X&lt;/b&gt;" in page
+
+
+def test_unreadable_config_is_a_usage_error(tmp_path):
+    with pytest.raises(SystemExit) as exc:
+        site.main(["--config", str(tmp_path / "missing.toml"), "--out", str(tmp_path)])
+    assert exc.value.code == 2
+
+
+def test_attribution_adds_ecmwf_statement_only_when_ecmwf_data_is_shown():
+    with_ecmwf = site.attribution_html(["ecmwf_ifs025_ensemble"])
+    assert site.ECMWF_STATEMENT in with_ecmwf
+    assert "chart licensed <a" in with_ecmwf
+    assert "by-sa" not in with_ecmwf
+    noaa_only = site.attribution_html(["gfs_seamless"])
+    assert "NOAA NCEP" in noaa_only
+    assert site.ECMWF_STATEMENT not in noaa_only
+    with_met_office = site.attribution_html(["ukmo_global_ensemble_20km"])
+    assert 'licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">' in with_met_office
+
+
+def test_precip_from_in_defaults_applies_to_every_location_and_must_be_a_time():
+    text = CONFIG.replace("[defaults]\n", '[defaults]\nprecip_from = "2026-12-12T12:00Z"\n')
+    grid, moritz = site.load_config(text)
+    assert grid.precip_from == moritz.precip_from == "2026-12-12T12:00Z"
+    with pytest.raises(ValueError, match="precip_from"):
+        site.load_config(CONFIG.replace("[defaults]\n", '[defaults]\nprecip_from = "soon"\n'))
+
+
+def test_toml_datetimes_are_accepted_for_precip_from():
+    (location,) = site.load_config(
+        "[[location]]\nlat = 1\nlon = 2\nprecip_from = 2026-12-12T12:00:00Z\n"
+    )
+    assert location.precip_from == datetime(2026, 12, 12, 12, tzinfo=UTC)
+
+
+def test_build_applies_precip_from_and_ignores_it_outside_the_forecast(
+    sample, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(api, "fetch_ensemble", lambda *args: ({}, {}, sample))
+    inside = site.Location(
+        name="In",
+        slug="in",
+        latitude=0,
+        longitude=0,
+        panels=("precipitation_accumulated",),
+        precip_from="2026-12-12T12:00Z",
+    )
+    outside = replace(inside, name="Out", slug="out", precip_from="2026-12-01T12:00Z")
+    assert site.build_site([inside, outside], tmp_path) == []
+    assert "Accumulated precipitation since Sat 12.12. 13:00" in (tmp_path / "in.html").read_text()
+    assert "Accumulated precipitation since" not in (tmp_path / "out.html").read_text()
+    assert "Out: precip_from 2026-12-01T12:00Z is outside the forecast" in capsys.readouterr().out

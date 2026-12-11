@@ -1,0 +1,72 @@
+import pandas as pd
+import pytest
+
+from meteogram.cli import main
+from meteogram.panels import PANELS
+
+PNG_MAGIC = b"\x89PNG"
+
+
+def test_plots_saved_response_with_all_panels_and_csv(sample_path, tmp_path, capsys):
+    out, csv, html = tmp_path / "m.png", tmp_path / "s.csv", tmp_path / "m.html"
+    args = ["--input", str(sample_path), "-o", str(out), "--csv", str(csv), "--html", str(html)]
+    assert main(args) == 0
+    assert out.read_bytes()[:4] == PNG_MAGIC
+    assert "<html" in html.read_text()
+    table = pd.read_csv(csv)
+    assert set(table["model"]) == {
+        "dwd_icon_d2_eps_native",
+        "dwd_icon_d2_eps",
+        "ecmwf_ifs_europe_ensemble",
+        "ncep_gefs_seamless",
+    }
+    assert "wrote" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("panel", list(PANELS))
+def test_each_panel_renders_alone(sample_path, tmp_path, panel):
+    out = tmp_path / f"{panel}.png"
+    assert main(["--input", str(sample_path), "-o", str(out), "--panels", panel]) == 0
+    assert out.read_bytes()[:4] == PNG_MAGIC
+
+
+def test_unknown_panel_is_a_usage_error(sample_path):
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(sample_path), "--panels", "temperature,humidity"])
+    assert exc.value.code == 2
+
+
+def test_latitude_without_longitude_is_a_usage_error():
+    with pytest.raises(SystemExit) as exc:
+        main(["--lat", "50"])
+    assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "value", ["2026-12-12T12:00Z", "2026-12-12 13:00", "2026-12-12T13:30+01:00"]
+)
+def test_precip_from_accepts_utc_local_and_offset_times(sample_path, tmp_path, value):
+    out = tmp_path / "m.png"
+    args = ["--input", str(sample_path), "-o", str(out), "--precip-from", value]
+    assert main(args) == 0
+    assert out.read_bytes()[:4] == PNG_MAGIC
+
+
+@pytest.mark.parametrize("value", ["2026-12-20 12:00", "2026-12-01 12:00"])
+def test_precip_from_outside_the_forecast_is_ignored(sample_path, tmp_path, value, capsys):
+    out = tmp_path / "m.png"
+    args = ["--input", str(sample_path), "-o", str(out), "--precip-from", value]
+    assert main(args) == 0
+    assert "outside the forecast" in capsys.readouterr().err
+
+
+def test_unparseable_precip_from_is_a_usage_error(sample_path):
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(sample_path), "--precip-from", "garbage"])
+    assert exc.value.code == 2
+
+
+def test_svg_output_follows_the_file_extension(sample_path, tmp_path):
+    out = tmp_path / "m.svg"
+    assert main(["--input", str(sample_path), "-o", str(out)]) == 0
+    assert "<svg" in out.read_text()[:500]

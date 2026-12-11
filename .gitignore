@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# HTTP cache and generated plots/data
+.cache/
+out/
+_site/
+
+.claude/settings.local.json
+*~
+.DS_Store

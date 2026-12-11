@@ -1,0 +1,118 @@
+# meteogram
+
+Multi-model ensemble meteograms for a single location, computed from current
+[Open-Meteo ensemble API](https://open-meteo.com/en/docs/ensemble-api) data. Goal: a
+better alternative to ECMWF's EPSgram (one model, 6-hourly boxes); more analysis and
+display options will follow.
+
+## Commands
+
+- Setup: `pip install -e ".[dev]"`
+- Tests: `pytest`. They run offline against `tests/data/` and must stay that way: never
+  hit the live API from tests.
+- Lint and format: `ruff check . && ruff format --check .`. CI runs both, plus pytest.
+- Run: `python -m meteogram` writes `out/meteogram.png` for 50.93°N 7.07°E (a point on
+  the ECMWF IFS ENS Europe grid) with the default
+  models over 3 days. Options: `--lat/--lon/--name`, `--models a,b`, `--days N`,
+  `--panels ...`, `--precip-from TIME`, `-o FILE` (.png/.svg/.pdf), `--html FILE`,
+  `--csv FILE`, `--save-raw FILE`, `--input FILE`.
+- Re-plot offline: `python -m meteogram --input tests/data/ensemble_4models.json`
+- Site: `python -m meteogram.site --config site.toml --out _site` renders every
+  `[[location]]` (PNG, SVG, HTML) plus `index.html`. It exits 1 if any location fails, so
+  `.github/workflows/pages.yml` does not deploy a partial site.
+
+Live runs need network access to `ensemble-api.open-meteo.com`. HTTP responses are cached
+for 1 h in `.cache/`; `--no-cache` bypasses it.
+
+## Layout
+
+- `meteogram/api.py`: request parameters, HTTP session (retries, cache), model run
+  times, and save/load of raw responses as `{"request", "response", "runs"}`.
+- `meteogram/ensemble.py`: response → `Ensemble`. Per variable it holds a DataFrame
+  indexed by local time, with MultiIndex columns `(model, member)`.
+- `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
+- `meteogram/models.py`: model labels, colour per model family, line style per variant.
+- `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
+  (`Spread` = median + band, `Curve`, `Strip` = heat-strip row) plus title, unit and
+  y-axis hints as `PanelData`; also legend, heading and footer texts.
+- `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
+  HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
+- `meteogram/solar.py`: sun elevation and night intervals for the night shading.
+- `meteogram/theme.py`: colours shared by both renderers.
+- `meteogram/cli.py`: argparse entry point.
+- `meteogram/site.py`: static site for the locations in `site.toml` (GitHub Pages).
+
+## Open-Meteo ensemble API facts (checked against the live API, 2026-12)
+
+- Hourly keys are `{variable}[_memberNN][_{model}]`. The un-numbered key is the
+  control run; we store it as member 0.
+- With a single model requested there is **no** model suffix.
+- The suffix can differ from the requested name (`gfs_seamless` comes back as
+  `ncep_gefs_seamless`), so always take model names from the response.
+- Values beyond a model's horizon are `null`, which becomes NaN. Horizons: ICON-D2-EPS
+  ≈ 2 days, ICON-EPS seamless ≈ 7.5 days, UKMO / ECMWF / GEFS ≥ 10 days.
+- We request `timeformat=unixtime` and `timezone=auto`; local ISO strings are ambiguous
+  around DST changes.
+- `precipitation` at time t is the sum over the hour *ending* at t.
+- Errors come back as HTTP 400 with `{"error": true, "reason": "..."}`.
+- ECMWF ensembles: `ecmwf_ifs_europe_ensemble` (native O1280 grid, about 9 km, hourly up
+  to 90 h, 0z and 6z runs only; 50.93°N 7.07°E is one of its grid points),
+  `ecmwf_ifs025_ensemble`, `ecmwf_aifs025_ensemble` and `ecmwf_aifs_europe_ensemble`
+  (31 km, 6-hourly). There is no "central Europe" ECMWF ensemble. MeteoSwiss ICON-CH1/CH2
+  have no data at 50.93°N 7.07°E.
+- Members including control: ICON-D2-EPS 20, ICON-EPS 40, ECMWF IFS/AIFS ENS 51,
+  UKMO MOGREPS-G 18, GEFS 31.
+- The data is licensed CC BY 4.0: keep the Open-Meteo attribution in every figure.
+- Call cost: the free tier allows 10 000 calls/day, and one ensemble request counts as
+  about (variables × total members) / 10 calls (see the `X-RateLimit-Cost` response
+  header). The default request (5 variables, 91 members) costs ≈ 46.
+- The API sends `access-control-allow-origin: *`, so browser pages can call it directly.
+- Run times come from `/data/{domain}/static/meta.json`, and domain names do not always
+  match API model names: `dwd_icon_d2_eps` is served from `dwd_icon_d2_eps_native` (the
+  same-named domain stopped updating in 2026-10), and `ecmwf_ifs_europe_ensemble` has
+  metadata only under `ecmwf_ifs_europe_ensemble_mean`. The mapping is `RUN_DOMAINS`
+  in `api.py`; stale metadata is ignored, and seamless blends get no run time.
+- `tests/data/ensemble_4models.json` is a real `--save-raw` response for 50.93°N 7.07°E
+  from 2026-12-11 13:59 CET (ICON-D2 native + regridded, ECMWF IFS ENS Europe, GEFS
+  seamless, which comes back as `ncep_gefs_seamless` without a run time) with all 7
+  variables, trimmed to the control plus members 1–3. All
+  72 h are kept, so ICON-D2's trailing nulls are included.
+
+## Conventions
+
+- New panel: add a `Panel` to `PANELS` in `panels.py`, listing the variables it needs.
+  The CLI requests the union of variables over the selected panels. Both renderers
+  handle `Spread`/`Curve`/`Strip`; a new layer type needs code in both.
+- `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
+  treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
+  config expires instead of breaking the scheduled build. Unparseable values are errors.
+  Inside the forecast, the accumulated-precipitation panel restarts each member's sum at 0
+  at that hour, leaves earlier hours empty, and sets the y-axis top to the highest
+  10–90 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
+  the top on purpose, to zoom in on that window.
+- Colours are fixed per model family in `models.py`, never assigned by position.
+  Only the first three palette slots stay distinguishable (including for colour-vision
+  deficiency) when every pair can overlap; beyond that, line style and the legend
+  carry identity.
+- After changing a plot, render it (use `--input` with the fixture when offline) and
+  look at the PNG before calling the change done. For HTML, screenshot it with headless
+  Chrome (`--headless=new --screenshot=… --virtual-time-budget=8000 file://…`); the page
+  needs `cdn.plot.ly`.
+- plotly.js has no time zones: the HTML renderer passes local wall-clock times (zone
+  dropped), so the hour repeated at the autumn DST change overlaps.
+- Python ≥ 3.11; keep the code working on pandas 2.x and 3.x.
+- Licensing: code is 0BSD (`LICENSE`). Weather data, `tests/data/` and generated charts
+  are CC BY 4.0; see `NOTICE.md`.
+  - Met Office data (`ukmo_*`) is CC BY-SA 4.0. `chart_licence()` then marks the chart
+    CC BY-SA, so keep Met Office models out of `DEFAULT_MODELS`, `site.toml` and
+    `tests/data/`.
+  - Never drop or shorten the data credit: chart footers, HTML links, the site footer,
+    and the ECMWF statement on the site whenever ECMWF data is shown.
+  - Before supporting a model from a new provider, add its credit to `DATA_SOURCES` in
+    `models.py` and check its licence on https://open-meteo.com/en/licence.
+  - Never vendor third-party code or bundle plotly.js (`include_plotlyjs="cdn"`) without
+    updating `NOTICE.md`.
+- Comments: default to none. A comment must say something the code, names, and the
+  callee's docs don't: a non-obvious *why*, an invariant, a unit, or a surprising
+  behaviour. Never write comments that justify a change to a reviewer; that belongs in
+  the commit message or PR description.

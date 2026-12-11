@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "meteogram"
+version = "0.1.0"
+description = "Multi-model ensemble meteograms for a single location from Open-Meteo data"
+readme = "README.md"
+license = "0BSD"
+license-files = ["LICENSE", "NOTICE.md"]
+authors = [{ name = "Marcus Labib" }]
+requires-python = ">=3.11"
+dependencies = [
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "plotly>=5.20",
+    "requests>=2.31",
+    "requests-cache>=1.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+meteogram = "meteogram.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["meteogram"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+allowed-confusables = ["–"]

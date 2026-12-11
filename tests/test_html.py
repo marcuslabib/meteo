@@ -1,0 +1,54 @@
+from datetime import UTC, datetime
+
+from meteogram.html import render_html
+from meteogram.panels import DEFAULT_PANELS, RenderOptions
+
+BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
+
+
+def test_writes_page_with_one_legend_entry_per_model(sample, tmp_path):
+    path = tmp_path / "m.html"
+    fig = render_html(sample, path, now=BEFORE_SAMPLE)
+    html = path.read_text()
+    assert "cdn.plot.ly" in html
+    assert "Open-Meteo.com" in html
+    legend = [trace.name for trace in fig.data if trace.showlegend]
+    assert len(legend) == len(sample.models)
+    assert len(fig.layout.annotations) >= len(DEFAULT_PANELS)
+
+
+def test_cloud_cover_is_a_heatmap_with_a_row_per_model(sample, tmp_path):
+    fig = render_html(sample, tmp_path / "m.html", ["cloud_cover"], now=BEFORE_SAMPLE)
+    (heatmap,) = [trace for trace in fig.data if trace.type == "heatmap"]
+    assert len(heatmap.y) == len(sample.models)
+    assert not [shape for shape in fig.layout.shapes if shape.type == "rect"]
+
+
+def test_line_panels_get_night_shading_and_the_reference_marker(sample, tmp_path):
+    options = RenderOptions(precip_from=sample.time[30])
+    fig = render_html(
+        sample,
+        tmp_path / "m.html",
+        ["precipitation_accumulated"],
+        now=BEFORE_SAMPLE,
+        options=options,
+    )
+    assert [shape for shape in fig.layout.shapes if shape.type == "rect"]
+    lines = [shape for shape in fig.layout.shapes if shape.type == "line"]
+    assert len(lines) == 1
+    assert "since" in fig.layout.annotations[0].text
+
+
+def test_times_are_local_wall_clock(sample, tmp_path):
+    fig = render_html(sample, tmp_path / "m.html", ["temperature"], now=BEFORE_SAMPLE)
+    first = fig.data[0].x[0]
+    assert str(first).startswith("2026-12-11T00:00") or str(first).startswith("2026-12-11 00:00")
+
+
+def test_footer_links_provider_and_licences(sample, tmp_path):
+    fig = render_html(sample, tmp_path / "m.html", ["temperature"], now=BEFORE_SAMPLE)
+    footer = fig.layout.annotations[-1].text
+    assert '<a href="https://open-meteo.com/">Open-Meteo.com</a>' in footer
+    assert "https://creativecommons.org/licenses/by/4.0/" in footer
+    assert "by-sa" not in footer
+    assert "<br>" in footer
