@@ -5,14 +5,15 @@ side by side. Data comes from the
 [Open-Meteo ensemble API](https://open-meteo.com/en/docs/ensemble-api).
 
 Each panel shows, per model, the ensemble median (line) and the 10–90 % member
-range (shading), hourly and in local time, with night shaded grey:
+range (shading), hourly and in local time, with night shaded grey (precipitation
+probability is one line per model):
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h
-- accumulated precipitation
-- cloud cover: one strip per model, the ensemble mean (light = clear, dark = overcast)
+- accumulated precipitation and snowfall
+- cloud cover in oktas (eighths of the sky; Open-Meteo gives percent)
 - 10 m wind speed and gusts
-- optional: accumulated snowfall, sea-level pressure
+- sea-level pressure
 
 Colours mark the model family (DWD ICON, ECMWF, UKMO, …); line style marks
 variants within a family. The legend shows each model's member count and, where
@@ -36,7 +37,7 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | `--lat`, `--lon`, `--name` | location (default: 50.93°N 7.07°E, a point on ECMWF's IFS ENS Europe grid); the title shows `--name` or the coordinates |
 | `--models a,b,…` | Open-Meteo ensemble model names |
 | `--days N` | forecast length in days |
-| `--panels …` | subset and order of panels: `temperature`, `precipitation_probability`, `precipitation_accumulated`, `cloud_cover`, `wind_speed`, `wind_gusts` (default), plus `snowfall_accumulated`, `pressure` |
+| `--panels …` | subset and order of panels (default: all): `temperature`, `precipitation_probability`, `precipitation_accumulated`, `snowfall_accumulated`, `cloud_cover`, `wind_speed`, `wind_gusts`, `pressure` |
 | `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on (`2026-12-12 14:00` in local time, `2026-12-12T12:00Z`, or `now`); the axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |

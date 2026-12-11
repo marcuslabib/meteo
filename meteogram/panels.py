@@ -17,7 +17,17 @@ PRECIP_THRESHOLD_MM = 0.1
 PRECIP_SCALE_HOURS = 12
 ZOOM_MIN_TOP = 0.1
 """Panel unit: 0.1 mm of rain, or 0.1 cm of snow (Open-Meteo: 7 cm snow = 10 mm water)."""
-STRIP_ROW_HEIGHT = 0.14
+PERCENT_PER_OKTA = 12.5
+
+
+@dataclass(frozen=True)
+class YAxis:
+    range: tuple[float, float]
+    ticks: tuple[float, ...]
+
+
+PERCENT_AXIS = YAxis((-4, 104), (0, 25, 50, 75, 100))
+OKTA_AXIS = YAxis((-0.32, 8.32), (0, 2, 4, 6, 8))
 
 
 @dataclass(frozen=True)
@@ -42,14 +52,6 @@ class Curve:
     values: pd.Series
     hourly_sum: bool = False
     """Each value covers the hour ending at its time stamp (drawn as steps)."""
-
-
-@dataclass(frozen=True)
-class Strip:
-    """One model's row in a heat strip; values span 0..100."""
-
-    model: str
-    values: pd.Series
 
 
 def parse_local_time(value: str | datetime, timezone: str) -> pd.Timestamp:
@@ -81,7 +83,7 @@ def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.
     return ensemble.step_at_or_before(when)
 
 
-Layer = Spread | Curve | Strip
+Layer = Spread | Curve
 Build = Callable[[Ensemble, RenderOptions], list[Layer]]
 
 
@@ -92,7 +94,7 @@ class Panel:
     variables: tuple[str, ...]
     build: Build
     height: float = 1.0
-    percent_axis: bool = False
+    y_axis: YAxis | None = None
     floor_zero: bool = False
     uses_precip_from: bool = False
     unit: str | None = None
@@ -104,15 +106,11 @@ class PanelData:
     unit: str
     layers: list[Layer]
     height: float
-    y_range: tuple[float, float] | None = None
+    y_axis: YAxis | None = None
     y_floor_zero: bool = False
     y_top: float | None = None
     """Top of the y-axis when zooming in after ``reference``."""
     reference: pd.Timestamp | None = None
-
-    @property
-    def strips(self) -> list[Strip]:
-        return [layer for layer in self.layers if isinstance(layer, Strip)]
 
 
 def _spreads(
@@ -150,16 +148,6 @@ def _probability(variable: str, threshold: float) -> Build:
     return build
 
 
-def _mean_strips(variable: str) -> Build:
-    def build(ensemble: Ensemble, options: RenderOptions) -> list[Layer]:
-        return [
-            Strip(model, ensemble.members(variable, model).mean(axis=1))
-            for model in ensemble.models_for(variable)
-        ]
-
-    return build
-
-
 PANELS: dict[str, Panel] = {
     "temperature": Panel(
         "Temperature 2 m ({unit})", ("temperature_2m",), _spreads("temperature_2m"), height=1.4
@@ -168,7 +156,7 @@ PANELS: dict[str, Panel] = {
         f"Probability of precipitation ≥ {PRECIP_THRESHOLD_MM} mm/h (%)",
         ("precipitation",),
         _probability("precipitation", PRECIP_THRESHOLD_MM),
-        percent_axis=True,
+        y_axis=PERCENT_AXIS,
         unit="%",
     ),
     "precipitation_accumulated": Panel(
@@ -179,9 +167,11 @@ PANELS: dict[str, Panel] = {
         uses_precip_from=True,
     ),
     "cloud_cover": Panel(
-        "Cloud cover, ensemble mean (light = clear, dark = overcast)",
+        "Cloud cover ({unit})",
         ("cloud_cover",),
-        _mean_strips("cloud_cover"),
+        _spreads("cloud_cover", lambda members, options: members / PERCENT_PER_OKTA),
+        y_axis=OKTA_AXIS,
+        unit="okta",
     ),
     "wind_speed": Panel(
         "Wind speed 10 m ({unit})", ("wind_speed_10m",), _spreads("wind_speed_10m"), floor_zero=True
@@ -205,9 +195,11 @@ DEFAULT_PANELS = (
     "temperature",
     "precipitation_probability",
     "precipitation_accumulated",
+    "snowfall_accumulated",
     "cloud_cover",
     "wind_speed",
     "wind_gusts",
+    "pressure",
 )
 
 
@@ -225,13 +217,12 @@ def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelDa
     unit = panel.unit or ensemble.units.get(panel.variables[0], "")
     reference = options.precip_from if panel.uses_precip_from else None
     since = f" since {reference:%a %d.%m. %H:%M}" if reference is not None else ""
-    strips = sum(isinstance(layer, Strip) for layer in layers)
     return PanelData(
         title=panel.title.format(unit=unit, since=since),
         unit=unit,
         layers=layers,
-        height=0.25 + STRIP_ROW_HEIGHT * strips if strips else panel.height,
-        y_range=(-4, 104) if panel.percent_axis else None,
+        height=panel.height,
+        y_axis=panel.y_axis,
         y_floor_zero=panel.floor_zero,
         y_top=_zoom_top(layers, reference) if reference is not None else None,
         reference=reference,
