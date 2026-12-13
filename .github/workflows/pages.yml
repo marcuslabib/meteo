@@ -1,9 +1,10 @@
 name: Pages
 
 on:
-  # schedule:
-  #   # Every 3 h, off the full hour: scheduled runs are often delayed at :00.
-  #   - cron: "23 */3 * * *"
+  schedule:
+    # Off the full hour: scheduled runs are often delayed at :00.
+    - cron: "10 8 * * *"
+      timezone: Europe/Berlin
   push:
     branches: [main]
   workflow_dispatch:

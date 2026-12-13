@@ -78,18 +78,6 @@ def render(
         if show_now:
             ax.axvline(now, color=INK, lw=1, ls=(0, (2, 2)), zorder=4)
 
-    if show_now:
-        axes[0].annotate(
-            "now",
-            (now, 1),
-            xycoords=("data", "axes fraction"),
-            xytext=(3, -3),
-            textcoords="offset points",
-            va="top",
-            fontsize=8,
-            color=INK,
-        )
-
     _format_time_axis(axes[-1], ensemble.time, tz)
     _legend(fig, ensemble, styles, top=1 - TITLE_INCHES / fig_height)
     fig.text(
