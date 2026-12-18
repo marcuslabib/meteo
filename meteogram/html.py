@@ -42,11 +42,15 @@ LINKS = {
     **LICENCE_URLS,
 }
 
+# The wording ECMWF's terms (apps.ecmwf.int/datasets/licences/general/) require on services
+# built with its data: statement, source, licence statement and disclaimer.
 ECMWF_STATEMENT = (
     "This service is based on data and products of the European Centre for Medium-Range "
-    "Weather Forecasts (ECMWF). ECMWF does not accept any liability whatsoever for any error "
-    "or omission in the data, their availability, or for any loss or damage arising from "
-    "their use."
+    'Weather Forecasts (ECMWF). Source: <a href="https://www.ecmwf.int/">www.ecmwf.int</a>. '
+    "This ECMWF data is published under a Creative Commons Attribution 4.0 International "
+    '(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) licence. '
+    "ECMWF does not accept any liability whatsoever for any error or omission in the data, "
+    "their availability, or for any loss or damage arising from their use."
 )
 DISCLAIMER_HTML = html.escape(DISCLAIMER)
 

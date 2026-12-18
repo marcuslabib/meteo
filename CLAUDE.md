@@ -133,6 +133,12 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   - Never drop or shorten the data credit: chart footers, HTML links, the site footer,
     and the ECMWF statement on every HTML page (index and chart pages) that shows ECMWF
     data. HTML pages also carry the "not an official forecast" disclaimer.
+  - ECMWF's terms (https://apps.ecmwf.int/datasets/licences/general/, read 2026-12-18)
+    require on services built with its data: the "based on data and products of …
+    (ECMWF)" statement, "Source www.ecmwf.int", the CC BY 4.0 licence statement with
+    its link, the liability disclaimer, and an indication of changes. `ECMWF_STATEMENT`
+    has the first four; the credit line's "ensemble statistics computed from it" is the
+    last. They add no restriction that conflicts with CC BY-SA.
   - Files cannot carry links, so PNG/SVG footers add the licence texts' addresses
     (`licence_texts`) and the disclaimer, and `save_chart` writes credit, licence and
     disclaimer into PNG, SVG and PDF metadata. The index page states each chart's own

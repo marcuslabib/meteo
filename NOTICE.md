@@ -22,7 +22,7 @@ authoritative.
   | Provider | Models used here | Licence |
   | --- | --- | --- |
   | Deutscher Wetterdienst (DWD) | ICON-D2-EPS, ICON-EPS | CC BY 4.0 |
-  | European Centre for Medium-Range Weather Forecasts (ECMWF) | IFS ENS, AIFS ENS | CC BY 4.0 and [ECMWF terms](https://apps.ecmwf.int/datasets/licences/general) |
+  | European Centre for Medium-Range Weather Forecasts (ECMWF) | IFS ENS, AIFS ENS | CC BY 4.0 and [ECMWF terms](https://apps.ecmwf.int/datasets/licences/general/) |
   | Met Office (© Crown copyright) | MOGREPS-G | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
   | NOAA NCEP | GEFS | public domain ([NWS disclaimer](https://www.weather.gov/disclaimer)) |
 
@@ -45,9 +45,11 @@ authoritative.
     its credit and licence, to be passed on with the file. Files written by
     `--save-raw` hold the unmodified data and store its credit in a `credit` field.
 - **ECMWF:** this service is based on data and products of the European Centre for
-  Medium-Range Weather Forecasts (ECMWF). ECMWF does not accept any liability whatsoever
-  for any error or omission in the data, their availability, or for any loss or damage
-  arising from their use.
+  Medium-Range Weather Forecasts (ECMWF). Source: [www.ecmwf.int](https://www.ecmwf.int/).
+  This ECMWF data is published under a Creative Commons Attribution 4.0 International
+  ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) licence. ECMWF does not
+  accept any liability whatsoever for any error or omission in the data, their
+  availability, or for any loss or damage arising from their use.
 - **Test data:** the test data in `tests/data/` is described in
   [tests/data/README.md](tests/data/README.md) and licensed under CC BY 4.0.
 
