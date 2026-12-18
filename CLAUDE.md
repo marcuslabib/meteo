@@ -43,10 +43,12 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `meteogram/ensemble.py`: response → `Ensemble`. Per variable it holds a DataFrame
   indexed by local time, with MultiIndex columns `(model, member)`.
 - `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
+  Quantiles use Weibull plotting positions (k-th of n members = k/(n+1)), so that a
+  p–q band of a calibrated ensemble holds the observation with probability q − p.
 - `meteogram/models.py`: model labels, colour per model family, line style per variant.
 - `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
-  (`Spread` = median + band, `Curve`) plus title, unit and y-axis hints as `PanelData`;
-  also legend, heading and footer texts.
+  (`Spread` = median + one band per `BANDS` range, `Curve`) plus title, unit and y-axis
+  hints as `PanelData`; also legend, heading and footer texts.
 - `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
@@ -103,7 +105,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   config expires instead of breaking later site builds. Unparseable values are errors.
   Inside the forecast, the accumulated-precipitation panel restarts each member's sum at 0
   at that hour, leaves earlier hours empty, and sets the y-axis top to the highest
-  10–90 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
+  5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
   the top on purpose, to zoom in on that window.
 - Colours are fixed per model family in `models.py`, never assigned by position.
   Only the first three palette slots stay distinguishable (including for colour-vision

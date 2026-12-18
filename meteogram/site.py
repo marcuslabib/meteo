@@ -172,7 +172,8 @@ def index_html(locations: Sequence[Location], now: datetime, repository: str | N
 <body>
 <h1>Ensemble meteograms</h1>
 <p class="note">Updated {now:%Y-%m-%d %H:%M} UTC. Lines are ensemble medians, shading
-the 10–90 % range of the members. Click a chart for the interactive version.</p>
+the 10–90 % (darker) and 5–95 % (lighter) ranges of the members. Click a chart for the
+interactive version.</p>
 {sections}
 <footer class="note">
 <p>{attribution_html([m for location in locations for m in location.models])}</p>

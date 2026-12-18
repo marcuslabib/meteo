@@ -30,7 +30,7 @@ from meteogram.panels import (
     legend_label,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHA, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
 
 LINE_WIDTH = 1.6
 TITLE_INCHES = 0.4
@@ -101,9 +101,10 @@ def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> No
     for layer in panel.layers:
         style = styles[layer.model]
         if isinstance(layer, Spread):
-            ax.fill_between(
-                layer.low.index, layer.low, layer.high, color=style.color, alpha=BAND_ALPHA, lw=0
-            )
+            for band, alpha in zip(layer.bands, BAND_ALPHAS, strict=True):
+                ax.fill_between(
+                    band.low.index, band.low, band.high, color=style.color, alpha=alpha, lw=0
+                )
             ax.plot(layer.median.index, layer.median, color=style.color, ls=style.linestyle)
         elif isinstance(layer, Curve):
             ax.plot(
@@ -157,7 +158,7 @@ def _format_time_axis(ax: Axes, time: pd.DatetimeIndex, tz: ZoneInfo) -> None:
 def _legend(fig: Figure, ensemble: Ensemble, styles: dict[str, ModelStyle], top: float) -> None:
     handles = [
         (
-            Patch(color=style.color, alpha=BAND_ALPHA, lw=0),
+            *(Patch(color=style.color, alpha=alpha, lw=0) for alpha in BAND_ALPHAS),
             Line2D([], [], color=style.color, ls=style.linestyle, lw=LINE_WIDTH),
         )
         for style in styles.values()

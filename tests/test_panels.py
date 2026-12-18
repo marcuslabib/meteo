@@ -35,10 +35,12 @@ def test_cloud_cover_is_an_ensemble_spread_in_oktas(sample):
     for layer in panel.layers:
         percent = sample.members("cloud_cover", layer.model).median(axis=1)
         pd.testing.assert_series_equal(layer.median, percent / 12.5, check_names=False)
-        frame = pd.concat([layer.low, layer.median, layer.high], axis=1).dropna()
+        outer, inner = layer.bands
+        frame = pd.concat(
+            [outer.low, inner.low, layer.median, inner.high, outer.high], axis=1
+        ).dropna()
         assert frame.stack().between(0, 8).all()
-        assert (frame.iloc[:, 0] <= frame.iloc[:, 1]).all()
-        assert (frame.iloc[:, 1] <= frame.iloc[:, 2]).all()
+        assert frame.diff(axis=1).iloc[:, 1:].ge(0).all().all()
 
 
 def test_precipitation_probability_is_an_hourly_step_curve_in_percent(sample):

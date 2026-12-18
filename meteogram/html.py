@@ -8,7 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
@@ -16,19 +15,19 @@ from plotly.subplots import make_subplots
 from meteogram.ensemble import Ensemble
 from meteogram.models import ModelStyle, assign_styles, data_sources
 from meteogram.panels import (
-    BAND,
     DEFAULT_PANELS,
     Curve,
     PanelData,
     RenderOptions,
     Spread,
+    band_label,
     build_panel,
     footer,
     heading,
     legend_label,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHA, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
 
 FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 PANEL_PX = 210
@@ -256,32 +255,43 @@ def _add_layer(
         )
         return
 
-    frame = pd.DataFrame({"low": layer.low, "median": layer.median, "high": layer.high}).dropna()
+    columns = {"median": layer.median}
+    for i, band in enumerate(layer.bands):
+        columns |= {f"low{i}": band.low, f"high{i}": band.high}
+    frame = pd.DataFrame(columns).dropna()
     x = _wall(frame.index)
-    band = {"legendgroup": layer.model, "showlegend": False, "hoverinfo": "skip", "mode": "lines"}
-    fig.add_trace(go.Scatter(x=x, y=frame["low"], line={"width": 0}, **band), row=row, col=1)
-    fig.add_trace(
-        go.Scatter(
-            x=x,
-            y=frame["high"],
-            line={"width": 0},
-            fill="tonexty",
-            fillcolor=_rgba(style.color, BAND_ALPHA),
-            **band,
-        ),
-        row=row,
-        col=1,
+    common_band = {
+        "legendgroup": layer.model,
+        "showlegend": False,
+        "hoverinfo": "skip",
+        "mode": "lines",
+        "line": {"width": 0},
+    }
+    for i, alpha in enumerate(BAND_ALPHAS):
+        fig.add_trace(go.Scatter(x=x, y=frame[f"low{i}"], **common_band), row=row, col=1)
+        fig.add_trace(
+            go.Scatter(
+                x=x,
+                y=frame[f"high{i}"],
+                fill="tonexty",
+                fillcolor=_rgba(style.color, alpha),
+                **common_band,
+            ),
+            row=row,
+            col=1,
+        )
+    ranges = ", ".join(
+        f"{band_label(band.levels)}: %{{customdata[{2 * i}]:.1f}}–%{{customdata[{2 * i + 1}]:.1f}}"
+        for i, band in reversed(list(enumerate(layer.bands)))
     )
     fig.add_trace(
         go.Scatter(
             x=x,
             y=frame["median"],
             line=line,
-            customdata=np.column_stack([frame["low"], frame["high"]]),
+            customdata=frame.drop(columns="median").to_numpy(),
             hovertemplate=(
-                f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} "
-                f"({BAND[0]:.0%}–{BAND[1]:.0%}: %{{customdata[0]:.1f}}–%{{customdata[1]:.1f}})"
-                "<extra></extra>"
+                f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} ({ranges})<extra></extra>"
             ),
             **common,
         ),

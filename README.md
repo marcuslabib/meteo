@@ -4,9 +4,9 @@ Ensemble meteograms for a single location, comparing several weather models
 side by side. Data comes from the
 [Open-Meteo ensemble API](https://open-meteo.com/en/docs/ensemble-api).
 
-Each panel shows, per model, the ensemble median (line) and the 10–90 % member
-range (shading), hourly and in local time, with night shaded grey (precipitation
-probability is one line per model):
+Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5–95 %
+member ranges (darker and lighter shading), hourly and in local time, with night shaded
+grey (precipitation probability is one line per model):
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h
@@ -41,7 +41,7 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on (`2026-12-12 14:00` in local time, `2026-12-12T12:00Z`, or `now`); the axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |
-| `--csv FILE` | also write per-model quantiles (q10…q90) per variable and hour |
+| `--csv FILE` | also write per-model quantiles (q05…q95) per variable and hour |
 | `--save-raw FILE` / `--input FILE` | store a response, or re-plot it offline |
 | `--no-cache` | bypass the 1 h HTTP cache in `.cache/` |
 
