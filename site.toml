@@ -20,9 +20,11 @@ precip_from = "2026-12-20T11:00Z"
 
 # name is optional; without it the location is titled by its coordinates.
 [[location]]
+name = "Rather See"
 lat = 50.93
 lon = 7.07
 
 [[location]]
+name = "Fischenich"
 lat = 50.86
 lon = 6.9
