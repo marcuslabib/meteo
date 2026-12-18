@@ -75,7 +75,9 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   (31 km, 6-hourly). There is no "central Europe" ECMWF ensemble. MeteoSwiss ICON-CH1/CH2
   have no data at 50.93°N 7.07°E.
 - Members including control: ICON-D2-EPS 20, ICON-EPS 40, ECMWF IFS/AIFS ENS 51,
-  UKMO MOGREPS-G 18, GEFS 31.
+  UKMO MOGREPS-G 18, GEFS 31. Open-Meteo serves one MOGREPS-G run per request, not the
+  Met Office's time-lagged 36 members; it has all 7 variables including gusts, hourly
+  (checked 2026-12-18 at 50.86°N 6.90°E).
 - The data is licensed CC BY 4.0: keep the Open-Meteo attribution in every figure.
 - Call cost: the free tier allows 10 000 calls/day, and one ensemble request counts as
   about (variables × total members) / 10 calls (see the `X-RateLimit-Cost` response
@@ -111,7 +113,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   Only the first three palette slots stay distinguishable (including for colour-vision
   deficiency) when every pair can overlap, so they go to the families used by default
   and on the site (DWD ICON, ECMWF IFS, NCEP GEFS); beyond that, line style and the
-  legend carry identity.
+  legend carry identity. UKMO, also on the site, has slot 4 (amber), which comes close
+  to ECMWF IFS orange for deuteranopia.
 - After changing a plot, render it (use `--input` with the fixture when offline) and
   look at the PNG before calling the change done. For HTML, screenshot it with headless
   Chrome (`--headless=new --screenshot=… --virtual-time-budget=8000 file://…`); the page
@@ -122,9 +125,10 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   dependency. Older versions are not tested, and keeping them working is not a goal.
 - Licensing: code is 0BSD (`LICENSE`). Weather data, `tests/data/` and generated charts
   are CC BY 4.0; see `NOTICE.md`.
-  - Met Office data (`ukmo_*`) is CC BY-SA 4.0. `chart_licence()` then marks the chart
-    CC BY-SA, so keep Met Office models out of `DEFAULT_MODELS`, `site.toml` and
-    `tests/data/`.
+  - Met Office data (`ukmo_*`) is CC BY-SA 4.0, and `chart_licence()` then marks the
+    chart CC BY-SA. `site.toml` shows MOGREPS-G on purpose (owner's decision, 2026-12),
+    so the site's charts are CC BY-SA 4.0. Keep Met Office models out of
+    `DEFAULT_MODELS` and `tests/data/`.
   - Never drop or shorten the data credit: chart footers, HTML links, the site footer,
     and the ECMWF statement on every HTML page (index and chart pages) that shows ECMWF
     data. HTML pages also carry the "not an official forecast" disclaimer.
