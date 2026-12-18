@@ -22,3 +22,7 @@ precip_from = "2026-12-20T11:00Z"
 [[location]]
 lat = 50.93
 lon = 7.07
+
+[[location]]
+lat = 50.86
+lon = 6.9
