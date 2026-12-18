@@ -13,10 +13,11 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from meteogram.ensemble import Ensemble
-from meteogram.models import LICENCE_URLS, ModelStyle, assign_styles, data_sources
+from meteogram.models import LICENCE_URLS, ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
     DISCLAIMER,
+    ECMWF_STATEMENT,
     Curve,
     PanelData,
     RenderOptions,
@@ -26,6 +27,7 @@ from meteogram.panels import (
     footer,
     heading,
     legend_label,
+    shows_ecmwf,
 )
 from meteogram.solar import night_intervals
 from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
@@ -39,19 +41,19 @@ FOOTER_PX = 80
 LINKS = {
     "Open-Meteo.com": "https://open-meteo.com/",
     "Met Office": "https://www.metoffice.gov.uk/",
+    "www.ecmwf.int": "https://www.ecmwf.int/",
     **LICENCE_URLS,
 }
 
-# The wording ECMWF's terms (apps.ecmwf.int/datasets/licences/general/) require on services
-# built with its data: statement, source, licence statement and disclaimer.
-ECMWF_STATEMENT = (
-    "This service is based on data and products of the European Centre for Medium-Range "
-    'Weather Forecasts (ECMWF). Source: <a href="https://www.ecmwf.int/">www.ecmwf.int</a>. '
-    "This ECMWF data is published under a Creative Commons Attribution 4.0 International "
-    '(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) licence. '
-    "ECMWF does not accept any liability whatsoever for any error or omission in the data, "
-    "their availability, or for any loss or damage arising from their use."
-)
+
+def credit_links(text: str) -> str:
+    """Link the data provider and licence names, as CC BY asks for links next to the data."""
+    for name, url in LINKS.items():
+        text = text.replace(name, f'<a href="{url}">{name}</a>')
+    return text
+
+
+ECMWF_STATEMENT_HTML = credit_links(html.escape(ECMWF_STATEMENT))
 DISCLAIMER_HTML = html.escape(DISCLAIMER)
 
 
@@ -189,7 +191,7 @@ def render_html(
 
 def page_notes(models: Sequence[str]) -> str:
     """ECMWF's statement where ECMWF data is shown, then the disclaimer."""
-    notes = [ECMWF_STATEMENT] if "ECMWF" in data_sources(models) else []
+    notes = [ECMWF_STATEMENT_HTML] if shows_ecmwf(models) else []
     return " ".join([*notes, DISCLAIMER_HTML])
 
 
@@ -211,13 +213,6 @@ def _page(title: str, chart: str, notes: str) -> str:
 </body>
 </html>
 """
-
-
-def credit_links(text: str) -> str:
-    """Link the data provider and licence names, as CC BY asks for links next to the data."""
-    for name, url in LINKS.items():
-        text = text.replace(name, f'<a href="{url}">{name}</a>')
-    return text
 
 
 def _wall(times: pd.DatetimeIndex | pd.Timestamp) -> pd.DatetimeIndex | pd.Timestamp:

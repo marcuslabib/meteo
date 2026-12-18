@@ -6,7 +6,14 @@ import pandas as pd
 import pytest
 from PIL import Image
 
-from meteogram.panels import BANDS, DISCLAIMER, OKTA_AXIS, PRECIP_SCALE_HOURS, RenderOptions
+from meteogram.panels import (
+    BANDS,
+    DISCLAIMER,
+    ECMWF_STATEMENT,
+    OKTA_AXIS,
+    PRECIP_SCALE_HOURS,
+    RenderOptions,
+)
 from meteogram.plot import render
 from meteogram.solar import night_intervals
 from meteogram.stats import accumulate, quantiles
@@ -79,6 +86,7 @@ def test_image_footer_gives_licence_texts_and_disclaimer(sample, tmp_path):
     assert "Licence texts: creativecommons.org/licenses/by/4.0" in text
     assert "by-sa" not in text
     assert " ".join(DISCLAIMER.split()) in " ".join(text.split())
+    assert " ".join(ECMWF_STATEMENT.split()) in " ".join(text.split())
 
 
 def test_image_files_carry_credit_licence_and_disclaimer_as_metadata(sample, tmp_path):
@@ -88,6 +96,7 @@ def test_image_files_carry_credit_licence_and_disclaimer_as_metadata(sample, tmp
     assert png["Title"] == "Here"
     assert png["Copyright"].startswith("Weather data by Open-Meteo.com (CC BY 4.0)")
     assert png["Copyright"].endswith("Licence texts: creativecommons.org/licenses/by/4.0")
+    assert "Source: www.ecmwf.int" in png["Copyright"]
     assert png["Disclaimer"] == DISCLAIMER
     svg = (tmp_path / "m.svg").read_text()
     assert "<dc:rights>" in svg and "chart licensed CC BY 4.0" in svg

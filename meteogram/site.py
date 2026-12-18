@@ -19,8 +19,8 @@ from pathlib import Path
 import requests
 
 from meteogram import api
-from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, credit_links, render_html
-from meteogram.models import chart_licence, data_sources
+from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT_HTML, credit_links, render_html
+from meteogram.models import chart_licence
 from meteogram.panels import (
     DEFAULT_PANELS,
     PANELS,
@@ -31,6 +31,7 @@ from meteogram.panels import (
     parse_local_time,
     required_variables,
     resolve_precip_from,
+    shows_ecmwf,
 )
 from meteogram.plot import render, save_chart
 
@@ -188,8 +189,8 @@ interactive version.</p>
 def attribution_html(models: Sequence[str]) -> str:
     """Credit for the data behind all charts; each chart's licence is stated with it."""
     text = credit_links(html.escape(data_credit(models), quote=False)) + "."
-    if "ECMWF" in data_sources(models):
-        text += f" {ECMWF_STATEMENT}"
+    if shows_ecmwf(models):
+        text += f" {ECMWF_STATEMENT_HTML}"
     return text
 
 

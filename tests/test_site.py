@@ -110,11 +110,11 @@ def test_unreadable_config_is_a_usage_error(tmp_path):
 
 def test_attribution_adds_ecmwf_statement_only_when_ecmwf_data_is_shown():
     with_ecmwf = site.attribution_html(["ecmwf_ifs025_ensemble"])
-    assert site.ECMWF_STATEMENT in with_ecmwf
+    assert site.ECMWF_STATEMENT_HTML in with_ecmwf
     assert "by-sa" not in with_ecmwf
     noaa_only = site.attribution_html(["gfs_seamless"])
     assert "NOAA NCEP" in noaa_only
-    assert site.ECMWF_STATEMENT not in noaa_only
+    assert site.ECMWF_STATEMENT_HTML not in noaa_only
     with_met_office = site.attribution_html(["ukmo_global_ensemble_20km"])
     assert '<a href="https://www.metoffice.gov.uk/">Met Office</a>' in with_met_office
     assert "CC BY-SA 4.0</a>)" in with_met_office

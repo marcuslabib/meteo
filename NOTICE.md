@@ -38,8 +38,8 @@ authoritative.
     share-alike requires. The published site shows MOGREPS-G, so all its charts are
     CC BY-SA 4.0. The command-line default models use no Met Office data.
   - Every chart carries a credit line naming Open-Meteo, the providers of the models it
-    shows, the chart's licence and, in PNG and SVG files, the addresses of the licence
-    texts and the disclaimer. The same credit is in the files' metadata. The site's
+    shows, the chart's licence and, in PNG and SVG files, ECMWF's statement (where ECMWF
+    data is shown), the addresses of the licence texts and the disclaimer. The same credit is in the files' metadata. The site's
     index page states each chart's licence next to it.
   - The quantile table written by `--csv` is adapted material too: the command prints
     its credit and licence, to be passed on with the file. Files written by

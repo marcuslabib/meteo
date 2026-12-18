@@ -6,12 +6,14 @@ import pytest
 
 from meteogram.models import assign_styles
 from meteogram.panels import (
+    ECMWF_STATEMENT,
     OKTA_AXIS,
     PANELS,
     PERCENT_AXIS,
     Curve,
     RenderOptions,
     Spread,
+    attribution,
     build_panel,
     footer,
     legend_label,
@@ -73,6 +75,13 @@ def test_legend_label_shows_members_and_run_time(sample):
     assert legend_label(sample, "dwd_icon_d2_eps", styles["dwd_icon_d2_eps"]) == (
         "DWD ICON-D2-EPS (4)"
     )
+
+
+def test_attribution_adds_ecmwf_statement_only_when_ecmwf_data_is_shown():
+    with_ecmwf = attribution(["ecmwf_ifs_europe_ensemble", "gfs_seamless"])
+    assert with_ecmwf[1] == ECMWF_STATEMENT
+    assert "Source: www.ecmwf.int" in ECMWF_STATEMENT
+    assert ECMWF_STATEMENT not in attribution(["gfs_seamless", "ukmo_global_ensemble_20km"])
 
 
 def test_licence_texts_add_share_alike_only_for_met_office_data():

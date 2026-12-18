@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from meteogram.html import (
     DISCLAIMER_HTML,
-    ECMWF_STATEMENT,
+    ECMWF_STATEMENT_HTML,
     credit_links,
     page_notes,
     render_html,
@@ -61,13 +61,19 @@ def test_page_has_title_ecmwf_statement_and_disclaimer(sample, tmp_path):
     render_html(sample, path, ["temperature"], title="A < B", now=BEFORE_SAMPLE)
     page = path.read_text()
     assert "<title>A &lt; B</title>" in page
-    assert ECMWF_STATEMENT in page
+    assert ECMWF_STATEMENT_HTML in page
     assert DISCLAIMER_HTML in page
 
 
 def test_ecmwf_statement_only_when_ecmwf_data_is_shown():
-    assert ECMWF_STATEMENT in page_notes(["ecmwf_aifs025_ensemble", "gfs_seamless"])
+    assert ECMWF_STATEMENT_HTML in page_notes(["ecmwf_aifs025_ensemble", "gfs_seamless"])
     assert page_notes(["gfs_seamless"]) == DISCLAIMER_HTML
+
+
+def test_ecmwf_statement_links_its_source_and_licence():
+    assert 'Source: <a href="https://www.ecmwf.int/">www.ecmwf.int</a>' in ECMWF_STATEMENT_HTML
+    cc_by = '(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) licence'
+    assert cc_by in ECMWF_STATEMENT_HTML
 
 
 def test_credit_links_the_met_office_and_its_licence():

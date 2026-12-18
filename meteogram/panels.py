@@ -9,7 +9,13 @@ from datetime import datetime
 import pandas as pd
 
 from meteogram.ensemble import Ensemble
-from meteogram.models import LICENCE_URLS, ModelStyle, chart_licence, source_credit
+from meteogram.models import (
+    LICENCE_URLS,
+    ModelStyle,
+    chart_licence,
+    data_sources,
+    source_credit,
+)
 from meteogram.stats import accumulate, exceedance_probability, quantiles
 
 BANDS = ((0.05, 0.95), (0.1, 0.9))
@@ -22,6 +28,15 @@ PERCENT_PER_OKTA = 12.5
 DISCLAIMER = (
     "Not an official weather forecast. Provided as is, without any warranty; "
     "do not rely on it for safety-relevant decisions."
+)
+# The wording ECMWF's terms (apps.ecmwf.int/datasets/licences/general/) require wherever its
+# data is used: statement, source, licence statement and disclaimer.
+ECMWF_STATEMENT = (
+    "This service is based on data and products of the European Centre for Medium-Range "
+    "Weather Forecasts (ECMWF). Source: www.ecmwf.int. This ECMWF data is published under a "
+    "Creative Commons Attribution 4.0 International (CC BY 4.0) licence. ECMWF does not "
+    "accept any liability whatsoever for any error or omission in the data, their "
+    "availability, or for any loss or damage arising from their use."
 )
 
 
@@ -264,14 +279,22 @@ def heading(title: str, now: datetime) -> str:
 
 def footer(ensemble: Ensemble) -> str:
     """Two lines: how to read the chart, then the credit and licence the licences require."""
+    return f"{reading_guide(ensemble)}\n{chart_credit(ensemble.models)}"
+
+
+def image_footer(ensemble: Ensemble) -> list[str]:
+    """Footer lines for image files, which cannot link to the licences or carry page notes."""
+    return [reading_guide(ensemble), *attribution(ensemble.models), DISCLAIMER]
+
+
+def reading_guide(ensemble: Ensemble) -> str:
     outer, inner = BANDS
-    legend = (
+    return (
         f"Lines: ensemble median · shading: {band_label(inner)} (darker) and "
         f"{band_label(outer)} of members · (n) = members · grey: night · "
         f"grid point {format_coords(ensemble.latitude, ensemble.longitude)}, "
         f"{ensemble.elevation:.0f} m · times {ensemble.timezone}"
     )
-    return f"{legend}\n{chart_credit(ensemble.models)}"
 
 
 def band_label(levels: tuple[float, float]) -> str:
@@ -290,6 +313,16 @@ def data_credit(models: Sequence[str]) -> str:
 
 def chart_credit(models: Sequence[str]) -> str:
     return f"{data_credit(models)} · chart licensed {chart_licence(models)}"
+
+
+def shows_ecmwf(models: Sequence[str]) -> bool:
+    return "ECMWF" in data_sources(models)
+
+
+def attribution(models: Sequence[str]) -> list[str]:
+    """Credit, ECMWF's statement where its data is shown, and where to read the licences."""
+    ecmwf = [ECMWF_STATEMENT] if shows_ecmwf(models) else []
+    return [chart_credit(models), *ecmwf, licence_texts(models)]
 
 
 def licence_texts(models: Sequence[str]) -> str:

@@ -25,12 +25,11 @@ from meteogram.panels import (
     PanelData,
     RenderOptions,
     Spread,
+    attribution,
     build_panel,
-    chart_credit,
-    footer,
     heading,
+    image_footer,
     legend_label,
-    licence_texts,
 )
 from meteogram.solar import night_intervals
 from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
@@ -40,6 +39,8 @@ TITLE_INCHES = 0.4
 LEGEND_ROW_INCHES = 0.26
 LEGEND_COLUMNS = 3
 FOOTER_CHARS = 170
+FOOTER_LINE_INCHES = 0.135
+"""Height of one 8 pt footer line."""
 
 
 def render(
@@ -61,9 +62,13 @@ def render(
     show_now = ensemble.time[0] <= now <= ensemble.time[-1]
 
     heights = [panel.height for panel in panels]
+    footer_text = "\n".join(
+        textwrap.fill(line, FOOTER_CHARS, break_on_hyphens=False) for line in image_footer(ensemble)
+    )
     legend_rows = math.ceil(len(styles) / LEGEND_COLUMNS)
     header = TITLE_INCHES + LEGEND_ROW_INCHES * legend_rows + 0.1
-    fig_height = header + 1.2 + 1.9 * sum(heights)
+    footer_inches = FOOTER_LINE_INCHES * (footer_text.count("\n") + 1)
+    fig_height = header + 0.93 + footer_inches + 1.9 * sum(heights)
     fig = Figure(figsize=(12, fig_height), layout="constrained")
     # Constrained layout does not keep a suptitle clear of a figure legend, so title and
     # legend are placed by hand in a header strip that the layout engine leaves alone.
@@ -92,9 +97,7 @@ def render(
         fontsize=12,
         color=INK,
     )
-    notes = [*footer(ensemble).split("\n"), licence_texts(ensemble.models), DISCLAIMER]
-    footer_lines = (textwrap.fill(line, FOOTER_CHARS, break_on_hyphens=False) for line in notes)
-    fig.supxlabel("\n".join(footer_lines), fontsize=8, color=INK_SECONDARY)
+    fig.supxlabel(footer_text, fontsize=8, color=INK_SECONDARY)
 
     save_chart(fig, path, title, ensemble.models)
     return fig
@@ -107,7 +110,7 @@ def save_chart(fig: Figure, path: Path, title: str, models: Sequence[str]) -> No
 
 
 def _metadata(suffix: str, title: str, models: Sequence[str]) -> dict[str, str] | None:
-    rights = f"{chart_credit(models)}. {licence_texts(models)}"
+    rights = ". ".join(line.removesuffix(".") for line in attribution(models))
     # Each backend accepts only its own keys: PNG text chunks, SVG Dublin Core, PDF Info.
     match suffix.lower():
         case ".png":
