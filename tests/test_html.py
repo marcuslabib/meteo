@@ -1,7 +1,13 @@
 from datetime import UTC, datetime
 
-from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, page_notes, render_html
-from meteogram.panels import DEFAULT_PANELS, OKTA_AXIS, RenderOptions
+from meteogram.html import (
+    DISCLAIMER_HTML,
+    ECMWF_STATEMENT_HTML,
+    credit_links,
+    page_notes,
+    render_html,
+)
+from meteogram.panels import BANDS, DEFAULT_PANELS, OKTA_AXIS, RenderOptions
 
 BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -17,9 +23,12 @@ def test_writes_page_with_one_legend_entry_per_model(sample, tmp_path):
     assert len(fig.layout.annotations) >= len(DEFAULT_PANELS)
 
 
-def test_cloud_cover_is_a_band_and_median_per_model_on_an_okta_axis(sample, tmp_path):
+def test_cloud_cover_is_bands_and_median_per_model_on_an_okta_axis(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["cloud_cover"], now=BEFORE_SAMPLE)
-    assert len(fig.data) == 3 * len(sample.models_for("cloud_cover"))
+    assert len(fig.data) == (2 * len(BANDS) + 1) * len(sample.models_for("cloud_cover"))
+    (median, *_) = [trace for trace in fig.data if trace.showlegend]
+    assert "10%–90%: %{customdata[2]:.1f}–%{customdata[3]:.1f}" in median.hovertemplate
+    assert "5%–95%: %{customdata[0]:.1f}–%{customdata[1]:.1f}" in median.hovertemplate
     assert [trace.type for trace in fig.data] == ["scatter"] * len(fig.data)
     assert tuple(fig.layout.yaxis.range) == OKTA_AXIS.range
     assert tuple(fig.layout.yaxis.tickvals) == OKTA_AXIS.ticks
@@ -52,13 +61,25 @@ def test_page_has_title_ecmwf_statement_and_disclaimer(sample, tmp_path):
     render_html(sample, path, ["temperature"], title="A < B", now=BEFORE_SAMPLE)
     page = path.read_text()
     assert "<title>A &lt; B</title>" in page
-    assert ECMWF_STATEMENT in page
+    assert ECMWF_STATEMENT_HTML in page
     assert DISCLAIMER_HTML in page
 
 
 def test_ecmwf_statement_only_when_ecmwf_data_is_shown():
-    assert ECMWF_STATEMENT in page_notes(["ecmwf_aifs025_ensemble", "gfs_seamless"])
+    assert ECMWF_STATEMENT_HTML in page_notes(["ecmwf_aifs025_ensemble", "gfs_seamless"])
     assert page_notes(["gfs_seamless"]) == DISCLAIMER_HTML
+
+
+def test_ecmwf_statement_links_its_source_and_licence():
+    assert 'Source: <a href="https://www.ecmwf.int/">www.ecmwf.int</a>' in ECMWF_STATEMENT_HTML
+    cc_by = '(<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) licence'
+    assert cc_by in ECMWF_STATEMENT_HTML
+
+
+def test_credit_links_the_met_office_and_its_licence():
+    text = credit_links("based on data from Met Office (© Crown copyright, CC BY-SA 4.0)")
+    assert '<a href="https://www.metoffice.gov.uk/">Met Office</a>' in text
+    assert '<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>' in text
 
 
 def test_footer_links_provider_and_licences(sample, tmp_path):

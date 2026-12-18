@@ -4,9 +4,9 @@ Ensemble meteograms for a single location, comparing several weather models
 side by side. Data comes from the
 [Open-Meteo ensemble API](https://open-meteo.com/en/docs/ensemble-api).
 
-Each panel shows, per model, the ensemble median (line) and the 10–90 % member
-range (shading), hourly and in local time, with night shaded grey (precipitation
-probability is one line per model):
+Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5–95 %
+member ranges (darker and lighter shading), hourly and in local time, with night shaded
+grey (precipitation probability is one line per model):
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h
@@ -41,8 +41,8 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on (`2026-12-12 14:00` in local time, `2026-12-12T12:00Z`, or `now`); the axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |
-| `--csv FILE` | also write per-model quantiles (q10…q90) per variable and hour |
-| `--save-raw FILE` / `--input FILE` | store a response, or re-plot it offline |
+| `--csv FILE` | also write per-model quantiles (q05…q95) per variable and hour; prints the credit and licence to pass on with the file |
+| `--save-raw FILE` / `--input FILE` | store a response with its data credit, or re-plot it offline |
 | `--no-cache` | bypass the 1 h HTTP cache in `.cache/` |
 
 ## Published site
@@ -64,8 +64,10 @@ once the date drops out of the forecast, the charts accumulate from the start ag
 The image `ghcr.io/marcuslabib/meteo` contains the code and its dependencies, no charts.
 When a container starts, it renders every location in its config and serves the site
 (index page, PNG, SVG and interactive HTML) on port 8000. The charts do not update while
-it runs: restart the container for a new forecast. Each start costs about 71 of the
-10 000 free daily Open-Meteo calls per location.
+it runs: restart the container for a new forecast. With the models of this repository's
+`site.toml`, each start costs about 84 of the 10 000 free daily Open-Meteo calls per
+location, and the charts are CC BY-SA 4.0 because they include Met Office data (see
+[Licence](#licence)).
 
 - **Without a clone:** save [`compose.ghcr.yaml`](compose.ghcr.yaml) as `compose.yaml`
   in an empty folder, put your locations into its `SITE_TOML` variable, and run
@@ -114,11 +116,16 @@ versions are tested.
 - **Code:** [0BSD](LICENSE). Use it for anything; no conditions.
 - **Weather data, test data and generated charts:** these are not 0BSD.
   - The weather data comes from [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
-    It is based on data from the providers of the selected models (DWD, ECMWF, NOAA, …).
+    It is based on data from the providers of the selected models (DWD, ECMWF, NOAA,
+    the Met Office, …).
   - Charts are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - Exception: a chart that includes a Met Office model (`ukmo_*`) inherits that data's
-    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The defaults and
-    the published site use none.
+    [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The published site
+    shows MOGREPS-G, so its charts are CC BY-SA 4.0; the command-line defaults use no
+    Met Office model.
+  - Each chart states its credit and licence in its footer, with the addresses of the
+    licence texts, and in its file metadata. The site also states each chart's licence
+    next to it.
 - **Docker image:** besides the code, it contains Debian, Python and the dependencies,
   each under its own licence.
 - **Details:** third-party software and services are listed in [NOTICE.md](NOTICE.md).

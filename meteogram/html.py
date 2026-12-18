@@ -8,27 +8,29 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from meteogram.ensemble import Ensemble
-from meteogram.models import ModelStyle, assign_styles, data_sources
+from meteogram.models import LICENCE_URLS, ModelStyle, assign_styles
 from meteogram.panels import (
-    BAND,
     DEFAULT_PANELS,
+    DISCLAIMER,
+    ECMWF_STATEMENT,
     Curve,
     PanelData,
     RenderOptions,
     Spread,
+    band_label,
     build_panel,
     footer,
     heading,
     legend_label,
+    shows_ecmwf,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHA, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
 
 FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 PANEL_PX = 210
@@ -38,20 +40,21 @@ LEGEND_COLUMNS = 2
 FOOTER_PX = 80
 LINKS = {
     "Open-Meteo.com": "https://open-meteo.com/",
-    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
-    "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "Met Office": "https://www.metoffice.gov.uk/",
+    "www.ecmwf.int": "https://www.ecmwf.int/",
+    **LICENCE_URLS,
 }
 
-ECMWF_STATEMENT = (
-    "This service is based on data and products of the European Centre for Medium-Range "
-    "Weather Forecasts (ECMWF). ECMWF does not accept any liability whatsoever for any error "
-    "or omission in the data, their availability, or for any loss or damage arising from "
-    "their use."
-)
-DISCLAIMER_HTML = (
-    "Not an official weather forecast. Provided as is, without any warranty; "
-    "do not rely on it for safety-relevant decisions."
-)
+
+def credit_links(text: str) -> str:
+    """Link the data provider and licence names, as CC BY asks for links next to the data."""
+    for name, url in LINKS.items():
+        text = text.replace(name, f'<a href="{url}">{name}</a>')
+    return text
+
+
+ECMWF_STATEMENT_HTML = credit_links(html.escape(ECMWF_STATEMENT))
+DISCLAIMER_HTML = html.escape(DISCLAIMER)
 
 
 def render_html(
@@ -188,7 +191,7 @@ def render_html(
 
 def page_notes(models: Sequence[str]) -> str:
     """ECMWF's statement where ECMWF data is shown, then the disclaimer."""
-    notes = [ECMWF_STATEMENT] if "ECMWF" in data_sources(models) else []
+    notes = [ECMWF_STATEMENT_HTML] if shows_ecmwf(models) else []
     return " ".join([*notes, DISCLAIMER_HTML])
 
 
@@ -210,13 +213,6 @@ def _page(title: str, chart: str, notes: str) -> str:
 </body>
 </html>
 """
-
-
-def credit_links(text: str) -> str:
-    """Link the data provider and licence names, as CC BY asks for links next to the data."""
-    for name, url in LINKS.items():
-        text = text.replace(name, f'<a href="{url}">{name}</a>')
-    return text
 
 
 def _wall(times: pd.DatetimeIndex | pd.Timestamp) -> pd.DatetimeIndex | pd.Timestamp:
@@ -256,32 +252,43 @@ def _add_layer(
         )
         return
 
-    frame = pd.DataFrame({"low": layer.low, "median": layer.median, "high": layer.high}).dropna()
+    columns = {"median": layer.median}
+    for i, band in enumerate(layer.bands):
+        columns |= {f"low{i}": band.low, f"high{i}": band.high}
+    frame = pd.DataFrame(columns).dropna()
     x = _wall(frame.index)
-    band = {"legendgroup": layer.model, "showlegend": False, "hoverinfo": "skip", "mode": "lines"}
-    fig.add_trace(go.Scatter(x=x, y=frame["low"], line={"width": 0}, **band), row=row, col=1)
-    fig.add_trace(
-        go.Scatter(
-            x=x,
-            y=frame["high"],
-            line={"width": 0},
-            fill="tonexty",
-            fillcolor=_rgba(style.color, BAND_ALPHA),
-            **band,
-        ),
-        row=row,
-        col=1,
+    common_band = {
+        "legendgroup": layer.model,
+        "showlegend": False,
+        "hoverinfo": "skip",
+        "mode": "lines",
+        "line": {"width": 0},
+    }
+    for i, alpha in enumerate(BAND_ALPHAS):
+        fig.add_trace(go.Scatter(x=x, y=frame[f"low{i}"], **common_band), row=row, col=1)
+        fig.add_trace(
+            go.Scatter(
+                x=x,
+                y=frame[f"high{i}"],
+                fill="tonexty",
+                fillcolor=_rgba(style.color, alpha),
+                **common_band,
+            ),
+            row=row,
+            col=1,
+        )
+    ranges = ", ".join(
+        f"{band_label(band.levels)}: %{{customdata[{2 * i}]:.1f}}–%{{customdata[{2 * i + 1}]:.1f}}"
+        for i, band in reversed(list(enumerate(layer.bands)))
     )
     fig.add_trace(
         go.Scatter(
             x=x,
             y=frame["median"],
             line=line,
-            customdata=np.column_stack([frame["low"], frame["high"]]),
+            customdata=frame.drop(columns="median").to_numpy(),
             hovertemplate=(
-                f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} "
-                f"({BAND[0]:.0%}–{BAND[1]:.0%}: %{{customdata[0]:.1f}}–%{{customdata[1]:.1f}})"
-                "<extra></extra>"
+                f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} ({ranges})<extra></extra>"
             ),
             **common,
         ),

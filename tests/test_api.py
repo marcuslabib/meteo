@@ -52,6 +52,13 @@ def test_saved_response_round_trips_with_run_times(tmp_path):
     assert api.load_response(path) == ({"models": "a"}, {"hourly": {}}, runs)
 
 
+def test_saved_response_keeps_the_credit_and_loads_without_it(tmp_path):
+    path = tmp_path / "raw.json"
+    api.save_response(path, {}, {}, credit="Weather data by Open-Meteo.com (CC BY 4.0)")
+    assert json.loads(path.read_text())["credit"] == "Weather data by Open-Meteo.com (CC BY 4.0)"
+    assert api.load_response(path) == ({}, {}, {})
+
+
 def test_saved_response_without_run_times_loads(tmp_path):
     path = tmp_path / "raw.json"
     path.write_text(json.dumps({"request": {}, "response": {}}))

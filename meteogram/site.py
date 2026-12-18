@@ -19,8 +19,8 @@ from pathlib import Path
 import requests
 
 from meteogram import api
-from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, credit_links, render_html
-from meteogram.models import data_sources
+from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT_HTML, credit_links, render_html
+from meteogram.models import chart_licence
 from meteogram.panels import (
     DEFAULT_PANELS,
     PANELS,
@@ -31,8 +31,9 @@ from meteogram.panels import (
     parse_local_time,
     required_variables,
     resolve_precip_from,
+    shows_ecmwf,
 )
-from meteogram.plot import render
+from meteogram.plot import render, save_chart
 
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
 
@@ -129,7 +130,7 @@ def build_site(
         title = f"Ensemble meteogram · {location.name}"
         page = {suffix: out / f"{location.slug}.{suffix}" for suffix in ("png", "svg", "html")}
         figure = render(ensemble, page["png"], location.panels, title=title, options=options)
-        figure.savefig(page["svg"], facecolor="white")
+        save_chart(figure, page["svg"], title, ensemble.models)
         render_html(ensemble, page["html"], location.panels, title=title, options=options)
         built.append(location)
     (out / "index.html").write_text(index_html(built, now, _repository_url()))
@@ -150,7 +151,8 @@ def index_html(locations: Sequence[Location], now: datetime, repository: str | N
   <a href="{location.slug}.html"><img src="{location.slug}.svg"
      alt="Ensemble meteogram for {html.escape(location.name)}" loading="lazy"></a>
   <p><a href="{location.slug}.html">Interactive</a> ·
-     <a href="{location.slug}.png">PNG</a> · <a href="{location.slug}.svg">SVG</a></p>
+     <a href="{location.slug}.png">PNG</a> · <a href="{location.slug}.svg">SVG</a> ·
+     chart licensed {credit_links(chart_licence(location.models))}</p>
 </section>"""
         for location in locations
     )
@@ -172,7 +174,8 @@ def index_html(locations: Sequence[Location], now: datetime, repository: str | N
 <body>
 <h1>Ensemble meteograms</h1>
 <p class="note">Updated {now:%Y-%m-%d %H:%M} UTC. Lines are ensemble medians, shading
-the 10–90 % range of the members. Click a chart for the interactive version.</p>
+the 10–90 % (darker) and 5–95 % (lighter) ranges of the members. Click a chart for the
+interactive version.</p>
 {sections}
 <footer class="note">
 <p>{attribution_html([m for location in locations for m in location.models])}</p>
@@ -184,9 +187,10 @@ the 10–90 % range of the members. Click a chart for the interactive version.</
 
 
 def attribution_html(models: Sequence[str]) -> str:
+    """Credit for the data behind all charts; each chart's licence is stated with it."""
     text = credit_links(html.escape(data_credit(models), quote=False)) + "."
-    if "ECMWF" in data_sources(models):
-        text += f" {ECMWF_STATEMENT}"
+    if shows_ecmwf(models):
+        text += f" {ECMWF_STATEMENT_HTML}"
     return text
 
 

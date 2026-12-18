@@ -1,3 +1,5 @@
+import json
+
 import pandas as pd
 import pytest
 import requests
@@ -22,7 +24,21 @@ def test_plots_saved_response_with_all_panels_and_csv(sample_path, tmp_path, cap
         "ecmwf_ifs_europe_ensemble",
         "ncep_gefs_seamless",
     }
-    assert "wrote" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "wrote" in printed
+    assert "when sharing it, credit: Weather data by Open-Meteo.com" in printed
+    assert "licensed CC BY 4.0" in printed
+
+
+def test_save_raw_stores_the_data_credit(sample_path, tmp_path):
+    raw = tmp_path / "raw.json"
+    assert (
+        main(["--input", str(sample_path), "-o", str(tmp_path / "m.png"), "--save-raw", str(raw)])
+        == 0
+    )
+    credit = json.loads(raw.read_text())["credit"]
+    assert credit.startswith("Weather data by Open-Meteo.com (CC BY 4.0), based on data from")
+    assert "ensemble statistics" not in credit
 
 
 @pytest.mark.parametrize("panel", list(PANELS))

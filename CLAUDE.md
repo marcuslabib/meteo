@@ -43,10 +43,12 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `meteogram/ensemble.py`: response → `Ensemble`. Per variable it holds a DataFrame
   indexed by local time, with MultiIndex columns `(model, member)`.
 - `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
+  Quantiles use Weibull plotting positions (k-th of n members = k/(n+1)), so that a
+  p–q band of a calibrated ensemble holds the observation with probability q − p.
 - `meteogram/models.py`: model labels, colour per model family, line style per variant.
 - `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
-  (`Spread` = median + band, `Curve`) plus title, unit and y-axis hints as `PanelData`;
-  also legend, heading and footer texts.
+  (`Spread` = median + one band per `BANDS` range, `Curve`) plus title, unit and y-axis
+  hints as `PanelData`; also legend, heading and footer texts.
 - `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
@@ -73,8 +75,11 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   (31 km, 6-hourly). There is no "central Europe" ECMWF ensemble. MeteoSwiss ICON-CH1/CH2
   have no data at 50.93°N 7.07°E.
 - Members including control: ICON-D2-EPS 20, ICON-EPS 40, ECMWF IFS/AIFS ENS 51,
-  UKMO MOGREPS-G 18, GEFS 31.
-- The data is licensed CC BY 4.0: keep the Open-Meteo attribution in every figure.
+  UKMO MOGREPS-G 18, GEFS 31. Open-Meteo serves one MOGREPS-G run per request, not the
+  Met Office's time-lagged 36 members; it has all 7 variables including gusts, hourly
+  (checked 2026-12-18 at 50.86°N 6.90°E).
+- The data is licensed CC BY 4.0, except Met Office data (`ukmo_*`, CC BY-SA 4.0): keep
+  the Open-Meteo attribution in every figure.
 - Call cost: the free tier allows 10 000 calls/day, and one ensemble request counts as
   about (variables × total members) / 10 calls (see the `X-RateLimit-Cost` response
   header). The default request (7 variables, 71 members) costs ≈ 50.
@@ -103,13 +108,14 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   config expires instead of breaking later site builds. Unparseable values are errors.
   Inside the forecast, the accumulated-precipitation panel restarts each member's sum at 0
   at that hour, leaves earlier hours empty, and sets the y-axis top to the highest
-  10–90 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
+  5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
   the top on purpose, to zoom in on that window.
 - Colours are fixed per model family in `models.py`, never assigned by position.
   Only the first three palette slots stay distinguishable (including for colour-vision
   deficiency) when every pair can overlap, so they go to the families used by default
   and on the site (DWD ICON, ECMWF IFS, NCEP GEFS); beyond that, line style and the
-  legend carry identity.
+  legend carry identity. UKMO, also on the site, has slot 4 (amber), which comes close
+  to ECMWF IFS orange for deuteranopia.
 - After changing a plot, render it (use `--input` with the fixture when offline) and
   look at the PNG before calling the change done. For HTML, screenshot it with headless
   Chrome (`--headless=new --screenshot=… --virtual-time-budget=8000 file://…`); the page
@@ -119,13 +125,28 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - Tested versions: only what CI installs, i.e. Python 3.12 and the latest release of each
   dependency. Older versions are not tested, and keeping them working is not a goal.
 - Licensing: code is 0BSD (`LICENSE`). Weather data, `tests/data/` and generated charts
-  are CC BY 4.0; see `NOTICE.md`.
-  - Met Office data (`ukmo_*`) is CC BY-SA 4.0. `chart_licence()` then marks the chart
-    CC BY-SA, so keep Met Office models out of `DEFAULT_MODELS`, `site.toml` and
-    `tests/data/`.
+  are CC BY 4.0, except where Met Office data makes them CC BY-SA 4.0; see `NOTICE.md`.
+  - Met Office data (`ukmo_*`) is CC BY-SA 4.0, and `chart_licence()` then marks the
+    chart CC BY-SA. `site.toml` shows MOGREPS-G on purpose (owner's decision, 2026-12),
+    so the site's charts are CC BY-SA 4.0. Keep Met Office models out of
+    `DEFAULT_MODELS` and `tests/data/`.
   - Never drop or shorten the data credit: chart footers, HTML links, the site footer,
-    and the ECMWF statement on every HTML page (index and chart pages) that shows ECMWF
-    data. HTML pages also carry the "not an official forecast" disclaimer.
+    and the ECMWF statement on every HTML page (index and chart pages) and image that
+    shows ECMWF data. HTML pages and images also carry the "not an official forecast"
+    disclaimer.
+  - ECMWF's terms (https://apps.ecmwf.int/datasets/licences/general/, read 2026-12-18)
+    require on services built with its data: the "based on data and products of …
+    (ECMWF)" statement, "Source www.ecmwf.int", the CC BY 4.0 licence statement with
+    its link, the liability disclaimer, and an indication of changes. `ECMWF_STATEMENT`
+    in `panels.py` has the first four (HTML adds links: `ECMWF_STATEMENT_HTML`); the
+    credit line's "ensemble statistics computed from it" is the last. They add no
+    restriction that conflicts with CC BY-SA.
+  - Files cannot carry links, so PNG/SVG footers (`image_footer`) add the ECMWF
+    statement, the licence texts' addresses and the disclaimer, and `save_chart` writes
+    the same into PNG, SVG and PDF metadata. The figure grows with the footer's lines,
+    so the panels keep their height. The index page states each chart's own
+    licence, since locations can override `models`. `--csv` prints the credit, and
+    `--save-raw` stores it in the JSON.
   - Before supporting a model from a new provider, add its credit to `DATA_SOURCES` in
     `models.py` and check its licence on https://open-meteo.com/en/licence.
   - Never vendor third-party code or bundle plotly.js (`include_plotlyjs="cdn"`) without

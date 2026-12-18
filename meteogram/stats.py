@@ -4,16 +4,31 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+import numpy as np
 import pandas as pd
 
 from meteogram.ensemble import Ensemble
 
-QUANTILES = (0.1, 0.25, 0.5, 0.75, 0.9)
+QUANTILES = (0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95)
 
 
 def quantiles(members: pd.DataFrame, levels: Sequence[float] = QUANTILES) -> pd.DataFrame:
-    """Per time step quantiles over the members that have data; columns are the levels."""
-    return members.quantile(list(levels), axis=1).T
+    """Per time step quantiles over the members that have data; columns are the levels.
+
+    The k-th smallest of n members is taken as the k/(n+1) quantile (Weibull plotting
+    position): if the observation behaves like one more member, it lies below it with that
+    probability, so a band from level p to q holds it with probability q - p. Pandas'
+    default (k-1)/(n-1) makes bands narrower: a 10-90 % band of 20 members holds only about
+    72 %. Levels below 1/(n+1) or above n/(n+1) give the lowest or highest member.
+    """
+    values = members.to_numpy(dtype=float)
+    result = np.full((len(values), len(levels)), np.nan)
+    has_data = ~np.isnan(values).all(axis=1)
+    if has_data.any():
+        result[has_data] = np.nanquantile(
+            values[has_data], list(levels), axis=1, method="weibull"
+        ).T
+    return pd.DataFrame(result, index=members.index, columns=list(levels))
 
 
 def exceedance_probability(members: pd.DataFrame, threshold: float) -> pd.Series:

@@ -5,6 +5,7 @@
 #   docker compose restart                        # new forecast
 #   docker compose pull && docker compose up -d   # update the image
 # After editing SITE_TOML, run docker compose up -d again.
+# With a Met Office model (ukmo_*), as below, the charts are CC BY-SA 4.0.
 services:
   meteogram:
     image: ghcr.io/marcuslabib/meteo:latest
@@ -14,7 +15,12 @@ services:
       SITE_TOML: |
         [defaults]
         days = 3
-        models = ["dwd_icon_d2_eps_native", "ecmwf_ifs_europe_ensemble", "gfs_seamless"]
+        models = [
+            "dwd_icon_d2_eps_native",
+            "ecmwf_ifs_europe_ensemble",
+            "gfs_seamless",
+            "ukmo_global_ensemble_20km",
+        ]
 
         [[location]]
         name = "Siegburg Marktplatz"

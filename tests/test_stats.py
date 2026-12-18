@@ -20,6 +20,12 @@ def test_quantiles_ignore_missing_members_and_keep_empty_rows_nan():
     assert q.iloc[2].isna().all()
 
 
+def test_quantiles_place_the_kth_of_n_members_at_k_over_n_plus_1():
+    members = frame([list(range(1, 20))])
+    q = quantiles(members, (0.025, 0.05, 0.1, 0.5, 0.9, 0.95, 0.975))
+    assert q.iloc[0].tolist() == [1, 1, 2, 10, 18, 19, 19]
+
+
 def test_exceedance_probability_counts_only_members_with_data():
     p = exceedance_probability(frame([[0.0, 0.2, NAN, 0.1], [NAN] * 4]), 0.1)
     assert p.iloc[0] == 2 / 3
@@ -51,12 +57,16 @@ def test_summary_table_has_one_row_per_variable_model_and_time(sample):
         "variable",
         "model",
         "members",
+        "q05",
         "q10",
         "q25",
         "q50",
         "q75",
         "q90",
+        "q95",
     ]
     valid = table.dropna(subset=["q10"])
+    assert (valid["q05"] <= valid["q10"]).all()
     assert (valid["q10"] <= valid["q50"]).all()
     assert (valid["q50"] <= valid["q90"]).all()
+    assert (valid["q90"] <= valid["q95"]).all()

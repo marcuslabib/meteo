@@ -6,15 +6,18 @@ import pytest
 
 from meteogram.models import assign_styles
 from meteogram.panels import (
+    ECMWF_STATEMENT,
     OKTA_AXIS,
     PANELS,
     PERCENT_AXIS,
     Curve,
     RenderOptions,
     Spread,
+    attribution,
     build_panel,
     footer,
     legend_label,
+    licence_texts,
     parse_local_time,
     resolve_precip_from,
 )
@@ -35,10 +38,12 @@ def test_cloud_cover_is_an_ensemble_spread_in_oktas(sample):
     for layer in panel.layers:
         percent = sample.members("cloud_cover", layer.model).median(axis=1)
         pd.testing.assert_series_equal(layer.median, percent / 12.5, check_names=False)
-        frame = pd.concat([layer.low, layer.median, layer.high], axis=1).dropna()
+        outer, inner = layer.bands
+        frame = pd.concat(
+            [outer.low, inner.low, layer.median, inner.high, outer.high], axis=1
+        ).dropna()
         assert frame.stack().between(0, 8).all()
-        assert (frame.iloc[:, 0] <= frame.iloc[:, 1]).all()
-        assert (frame.iloc[:, 1] <= frame.iloc[:, 2]).all()
+        assert frame.diff(axis=1).iloc[:, 1:].ge(0).all().all()
 
 
 def test_precipitation_probability_is_an_hourly_step_curve_in_percent(sample):
@@ -69,6 +74,21 @@ def test_legend_label_shows_members_and_run_time(sample):
     sample.runs.clear()
     assert legend_label(sample, "dwd_icon_d2_eps", styles["dwd_icon_d2_eps"]) == (
         "DWD ICON-D2-EPS (4)"
+    )
+
+
+def test_attribution_adds_ecmwf_statement_only_when_ecmwf_data_is_shown():
+    with_ecmwf = attribution(["ecmwf_ifs_europe_ensemble", "gfs_seamless"])
+    assert with_ecmwf[1] == ECMWF_STATEMENT
+    assert "Source: www.ecmwf.int" in ECMWF_STATEMENT
+    assert ECMWF_STATEMENT not in attribution(["gfs_seamless", "ukmo_global_ensemble_20km"])
+
+
+def test_licence_texts_add_share_alike_only_for_met_office_data():
+    by = "creativecommons.org/licenses/by/4.0"
+    assert licence_texts(["gfs_seamless"]) == f"Licence texts: {by}"
+    assert licence_texts(["gfs_seamless", "ukmo_global_ensemble_20km"]) == (
+        f"Licence texts: {by} · creativecommons.org/licenses/by-sa/4.0"
     )
 
 

@@ -141,14 +141,20 @@ def save_response(
     params: dict[str, Any],
     payload: dict[str, Any],
     runs: dict[str, pd.Timestamp] | None = None,
+    credit: str | None = None,
 ) -> None:
-    """Store the response with its request (and run times), so it can be re-plotted offline."""
+    """Store the response with its request (and run times), so it can be re-plotted offline.
+
+    ``credit`` is kept beside them for whoever receives the file; loading ignores it.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     saved = {
         "request": params,
         "response": payload,
         "runs": {model: int(when.timestamp()) for model, when in (runs or {}).items()},
     }
+    if credit is not None:
+        saved["credit"] = credit
     path.write_text(json.dumps(saved))
 
 

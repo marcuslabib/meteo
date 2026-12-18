@@ -69,10 +69,22 @@ DATA_SOURCES = {
 # remaining providers are unchecked (see NOTICE.md).
 SHARE_ALIKE_FAMILIES = frozenset({"ukmo"})
 
+LICENCE_URLS = {
+    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+}
+
 
 def chart_licence(models: Sequence[str]) -> str:
     share_alike = any(family(model)[0] in SHARE_ALIKE_FAMILIES for model in models)
     return "CC BY-SA 4.0" if share_alike else "CC BY 4.0"
+
+
+def source_credit(models: Sequence[str]) -> str:
+    """Credit for the weather data of ``models`` as Open-Meteo delivers it."""
+    sources = data_sources(models)
+    based_on = f", based on data from {', '.join(sources)}" if sources else ""
+    return f"Weather data by Open-Meteo.com (CC BY 4.0){based_on}"
 
 
 def data_sources(models: Sequence[str]) -> list[str]:

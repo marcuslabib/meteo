@@ -4,8 +4,16 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
-from meteogram.panels import BAND, OKTA_AXIS, PRECIP_SCALE_HOURS, RenderOptions
+from meteogram.panels import (
+    BANDS,
+    DISCLAIMER,
+    ECMWF_STATEMENT,
+    OKTA_AXIS,
+    PRECIP_SCALE_HOURS,
+    RenderOptions,
+)
 from meteogram.plot import render
 from meteogram.solar import night_intervals
 from meteogram.stats import accumulate, quantiles
@@ -28,9 +36,10 @@ def test_accumulated_precipitation_starts_at_reference_and_fills_axis_after_12_h
     assert "since Sat 12.12. 13:00" in ax.get_title(loc="left")
 
     end = start + pd.Timedelta(hours=PRECIP_SCALE_HOURS)
+    top = BANDS[0][1]
     upper = pd.concat(
-        quantiles(accumulate(sample.members("precipitation", model), start), [BAND[1]]).loc[
-            start:end, BAND[1]
+        quantiles(accumulate(sample.members("precipitation", model), start), [top]).loc[
+            start:end, top
         ]
         for model in sample.models_for("precipitation")
     )
@@ -57,7 +66,7 @@ def test_cloud_cover_draws_a_median_per_model_on_an_okta_axis(sample, tmp_path):
     (clouds,) = fig.axes
     nights = night_intervals(sample.time[0], sample.time[-1], sample.latitude, sample.longitude)
     assert len(clouds.get_lines()) == len(sample.models_for("cloud_cover"))
-    assert len(clouds.collections) == len(sample.models_for("cloud_cover"))
+    assert len(clouds.collections) == len(BANDS) * len(sample.models_for("cloud_cover"))
     assert len(clouds.patches) == len(nights)
     assert clouds.get_ylim() == OKTA_AXIS.range
     assert list(clouds.get_yticks()) == list(OKTA_AXIS.ticks)
@@ -69,3 +78,27 @@ def test_night_shading_follows_the_location(sample, tmp_path):
     tromso = render(polar, tmp_path / "t.png", ["temperature"], now=BEFORE_SAMPLE)
     assert len(here.axes[0].patches) == 4
     assert len(tromso.axes[0].patches) == 1
+
+
+def test_image_footer_gives_licence_texts_and_disclaimer(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["pressure"], now=BEFORE_SAMPLE)
+    text = fig.get_supxlabel()
+    assert "Licence texts: creativecommons.org/licenses/by/4.0" in text
+    assert "by-sa" not in text
+    assert " ".join(DISCLAIMER.split()) in " ".join(text.split())
+    assert " ".join(ECMWF_STATEMENT.split()) in " ".join(text.split())
+
+
+def test_image_files_carry_credit_licence_and_disclaimer_as_metadata(sample, tmp_path):
+    for suffix in (".png", ".svg", ".pdf"):
+        render(sample, tmp_path / f"m{suffix}", ["pressure"], title="Here", now=BEFORE_SAMPLE)
+    png = Image.open(tmp_path / "m.png").text
+    assert png["Title"] == "Here"
+    assert png["Copyright"].startswith("Weather data by Open-Meteo.com (CC BY 4.0)")
+    assert png["Copyright"].endswith("Licence texts: creativecommons.org/licenses/by/4.0")
+    assert "Source: www.ecmwf.int" in png["Copyright"]
+    assert png["Disclaimer"] == DISCLAIMER
+    svg = (tmp_path / "m.svg").read_text()
+    assert "<dc:rights>" in svg and "chart licensed CC BY 4.0" in svg
+    assert "<dc:title>Here</dc:title>" in svg
+    assert b"/Subject" in (tmp_path / "m.pdf").read_bytes()

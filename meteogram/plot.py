@@ -20,23 +20,27 @@ from meteogram.ensemble import Ensemble
 from meteogram.models import ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
+    DISCLAIMER,
     Curve,
     PanelData,
     RenderOptions,
     Spread,
+    attribution,
     build_panel,
-    footer,
     heading,
+    image_footer,
     legend_label,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHA, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
 
 LINE_WIDTH = 1.6
 TITLE_INCHES = 0.4
 LEGEND_ROW_INCHES = 0.26
 LEGEND_COLUMNS = 3
 FOOTER_CHARS = 170
+FOOTER_LINE_INCHES = 0.135
+"""Height of one 8 pt footer line."""
 
 
 def render(
@@ -58,9 +62,13 @@ def render(
     show_now = ensemble.time[0] <= now <= ensemble.time[-1]
 
     heights = [panel.height for panel in panels]
+    footer_text = "\n".join(
+        textwrap.fill(line, FOOTER_CHARS, break_on_hyphens=False) for line in image_footer(ensemble)
+    )
     legend_rows = math.ceil(len(styles) / LEGEND_COLUMNS)
     header = TITLE_INCHES + LEGEND_ROW_INCHES * legend_rows + 0.1
-    fig_height = header + 1.2 + 1.9 * sum(heights)
+    footer_inches = FOOTER_LINE_INCHES * (footer_text.count("\n") + 1)
+    fig_height = header + 0.93 + footer_inches + 1.9 * sum(heights)
     fig = Figure(figsize=(12, fig_height), layout="constrained")
     # Constrained layout does not keep a suptitle clear of a figure legend, so title and
     # legend are placed by hand in a header strip that the layout engine leaves alone.
@@ -89,21 +97,39 @@ def render(
         fontsize=12,
         color=INK,
     )
-    footer_lines = (textwrap.fill(line, FOOTER_CHARS) for line in footer(ensemble).split("\n"))
-    fig.supxlabel("\n".join(footer_lines), fontsize=8, color=INK_SECONDARY)
+    fig.supxlabel(footer_text, fontsize=8, color=INK_SECONDARY)
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150, facecolor="white")
+    save_chart(fig, path, title, ensemble.models)
     return fig
+
+
+def save_chart(fig: Figure, path: Path, title: str, models: Sequence[str]) -> None:
+    """Save with the title, credit, licences and disclaimer also in the file's metadata."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, facecolor="white", metadata=_metadata(path.suffix, title, models))
+
+
+def _metadata(suffix: str, title: str, models: Sequence[str]) -> dict[str, str] | None:
+    rights = ". ".join(line.removesuffix(".") for line in attribution(models))
+    # Each backend accepts only its own keys: PNG text chunks, SVG Dublin Core, PDF Info.
+    match suffix.lower():
+        case ".png":
+            return {"Title": title, "Copyright": rights, "Disclaimer": DISCLAIMER}
+        case ".svg":
+            return {"Title": title, "Rights": rights, "Description": DISCLAIMER}
+        case ".pdf":
+            return {"Title": title, "Subject": f"{rights}. {DISCLAIMER}"}
+    return None
 
 
 def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> None:
     for layer in panel.layers:
         style = styles[layer.model]
         if isinstance(layer, Spread):
-            ax.fill_between(
-                layer.low.index, layer.low, layer.high, color=style.color, alpha=BAND_ALPHA, lw=0
-            )
+            for band, alpha in zip(layer.bands, BAND_ALPHAS, strict=True):
+                ax.fill_between(
+                    band.low.index, band.low, band.high, color=style.color, alpha=alpha, lw=0
+                )
             ax.plot(layer.median.index, layer.median, color=style.color, ls=style.linestyle)
         elif isinstance(layer, Curve):
             ax.plot(
@@ -157,7 +183,7 @@ def _format_time_axis(ax: Axes, time: pd.DatetimeIndex, tz: ZoneInfo) -> None:
 def _legend(fig: Figure, ensemble: Ensemble, styles: dict[str, ModelStyle], top: float) -> None:
     handles = [
         (
-            Patch(color=style.color, alpha=BAND_ALPHA, lw=0),
+            *(Patch(color=style.color, alpha=alpha, lw=0) for alpha in BAND_ALPHAS),
             Line2D([], [], color=style.color, ls=style.linestyle, lw=LINE_WIDTH),
         )
         for style in styles.values()
