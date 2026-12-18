@@ -20,14 +20,17 @@ from meteogram.ensemble import Ensemble
 from meteogram.models import ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
+    DISCLAIMER,
     Curve,
     PanelData,
     RenderOptions,
     Spread,
     build_panel,
+    chart_credit,
     footer,
     heading,
     legend_label,
+    licence_texts,
 )
 from meteogram.solar import night_intervals
 from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
@@ -89,12 +92,31 @@ def render(
         fontsize=12,
         color=INK,
     )
-    footer_lines = (textwrap.fill(line, FOOTER_CHARS) for line in footer(ensemble).split("\n"))
+    notes = [*footer(ensemble).split("\n"), licence_texts(ensemble.models), DISCLAIMER]
+    footer_lines = (textwrap.fill(line, FOOTER_CHARS, break_on_hyphens=False) for line in notes)
     fig.supxlabel("\n".join(footer_lines), fontsize=8, color=INK_SECONDARY)
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=150, facecolor="white")
+    save_chart(fig, path, title, ensemble.models)
     return fig
+
+
+def save_chart(fig: Figure, path: Path, title: str, models: Sequence[str]) -> None:
+    """Save with the title, credit, licences and disclaimer also in the file's metadata."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, facecolor="white", metadata=_metadata(path.suffix, title, models))
+
+
+def _metadata(suffix: str, title: str, models: Sequence[str]) -> dict[str, str] | None:
+    rights = f"{chart_credit(models)}. {licence_texts(models)}"
+    # Each backend accepts only its own keys: PNG text chunks, SVG Dublin Core, PDF Info.
+    match suffix.lower():
+        case ".png":
+            return {"Title": title, "Copyright": rights, "Disclaimer": DISCLAIMER}
+        case ".svg":
+            return {"Title": title, "Rights": rights, "Description": DISCLAIMER}
+        case ".pdf":
+            return {"Title": title, "Subject": f"{rights}. {DISCLAIMER}"}
+    return None
 
 
 def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> None:

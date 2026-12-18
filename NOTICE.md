@@ -33,12 +33,17 @@ authoritative.
 - **Generated charts:** the PNG, SVG and HTML charts, including the GitHub Pages site,
   are adapted material. They are ensemble statistics computed from the data.
   - They are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-    The published site and the default models use no Met Office data.
   - A chart that includes a Met Office model (`ukmo_*`, CC BY-SA 4.0) is licensed under
     [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) instead, as
-    share-alike requires.
+    share-alike requires. The published site shows MOGREPS-G, so all its charts are
+    CC BY-SA 4.0. The command-line default models use no Met Office data.
   - Every chart carries a credit line naming Open-Meteo, the providers of the models it
-    shows, and the chart's licence.
+    shows, the chart's licence and, in PNG and SVG files, the addresses of the licence
+    texts and the disclaimer. The same credit is in the files' metadata. The site's
+    index page states each chart's licence next to it.
+  - The quantile table written by `--csv` is adapted material too: the command prints
+    its credit and licence, to be passed on with the file. Files written by
+    `--save-raw` hold the unmodified data and store its credit in a `credit` field.
 - **ECMWF:** this service is based on data and products of the European Centre for
   Medium-Range Weather Forecasts (ECMWF). ECMWF does not accept any liability whatsoever
   for any error or omission in the data, their availability, or for any loss or damage

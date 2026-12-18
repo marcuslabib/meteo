@@ -9,7 +9,7 @@ from datetime import datetime
 import pandas as pd
 
 from meteogram.ensemble import Ensemble
-from meteogram.models import ModelStyle, chart_licence, data_sources
+from meteogram.models import LICENCE_URLS, ModelStyle, chart_licence, source_credit
 from meteogram.stats import accumulate, exceedance_probability, quantiles
 
 BANDS = ((0.05, 0.95), (0.1, 0.9))
@@ -19,6 +19,10 @@ PRECIP_SCALE_HOURS = 12
 ZOOM_MIN_TOP = 0.1
 """Panel unit: 0.1 mm of rain, or 0.1 cm of snow (Open-Meteo: 7 cm snow = 10 mm water)."""
 PERCENT_PER_OKTA = 12.5
+DISCLAIMER = (
+    "Not an official weather forecast. Provided as is, without any warranty; "
+    "do not rely on it for safety-relevant decisions."
+)
 
 
 @dataclass(frozen=True)
@@ -259,7 +263,7 @@ def heading(title: str, now: datetime) -> str:
 
 
 def footer(ensemble: Ensemble) -> str:
-    """Two lines: how to read the chart, then the data credit the licences require."""
+    """Two lines: how to read the chart, then the credit and licence the licences require."""
     outer, inner = BANDS
     legend = (
         f"Lines: ensemble median · shading: {band_label(inner)} (darker) and "
@@ -267,7 +271,7 @@ def footer(ensemble: Ensemble) -> str:
         f"grid point {format_coords(ensemble.latitude, ensemble.longitude)}, "
         f"{ensemble.elevation:.0f} m · times {ensemble.timezone}"
     )
-    return f"{legend}\n{data_credit(ensemble.models)}"
+    return f"{legend}\n{chart_credit(ensemble.models)}"
 
 
 def band_label(levels: tuple[float, float]) -> str:
@@ -281,9 +285,15 @@ def format_coords(latitude: float, longitude: float) -> str:
 
 
 def data_credit(models: Sequence[str]) -> str:
-    sources = data_sources(models)
-    based_on = f", based on data from {', '.join(sources)}" if sources else ""
-    return (
-        f"Weather data by Open-Meteo.com (CC BY 4.0){based_on}; "
-        f"ensemble statistics computed from it · chart licensed {chart_licence(models)}"
-    )
+    return f"{source_credit(models)}; ensemble statistics computed from it"
+
+
+def chart_credit(models: Sequence[str]) -> str:
+    return f"{data_credit(models)} · chart licensed {chart_licence(models)}"
+
+
+def licence_texts(models: Sequence[str]) -> str:
+    """Where to read the licences a chart names, for files that cannot carry links."""
+    licences = dict.fromkeys(["CC BY 4.0", chart_licence(models)])
+    urls = (LICENCE_URLS[name].removeprefix("https://").rstrip("/") for name in licences)
+    return f"Licence texts: {' · '.join(urls)}"

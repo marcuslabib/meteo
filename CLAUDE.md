@@ -78,7 +78,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   UKMO MOGREPS-G 18, GEFS 31. Open-Meteo serves one MOGREPS-G run per request, not the
   Met Office's time-lagged 36 members; it has all 7 variables including gusts, hourly
   (checked 2026-12-18 at 50.86°N 6.90°E).
-- The data is licensed CC BY 4.0: keep the Open-Meteo attribution in every figure.
+- The data is licensed CC BY 4.0, except Met Office data (`ukmo_*`, CC BY-SA 4.0): keep
+  the Open-Meteo attribution in every figure.
 - Call cost: the free tier allows 10 000 calls/day, and one ensemble request counts as
   about (variables × total members) / 10 calls (see the `X-RateLimit-Cost` response
   header). The default request (7 variables, 71 members) costs ≈ 50.
@@ -124,7 +125,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - Tested versions: only what CI installs, i.e. Python 3.12 and the latest release of each
   dependency. Older versions are not tested, and keeping them working is not a goal.
 - Licensing: code is 0BSD (`LICENSE`). Weather data, `tests/data/` and generated charts
-  are CC BY 4.0; see `NOTICE.md`.
+  are CC BY 4.0, except where Met Office data makes them CC BY-SA 4.0; see `NOTICE.md`.
   - Met Office data (`ukmo_*`) is CC BY-SA 4.0, and `chart_licence()` then marks the
     chart CC BY-SA. `site.toml` shows MOGREPS-G on purpose (owner's decision, 2026-12),
     so the site's charts are CC BY-SA 4.0. Keep Met Office models out of
@@ -132,6 +133,11 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   - Never drop or shorten the data credit: chart footers, HTML links, the site footer,
     and the ECMWF statement on every HTML page (index and chart pages) that shows ECMWF
     data. HTML pages also carry the "not an official forecast" disclaimer.
+  - Files cannot carry links, so PNG/SVG footers add the licence texts' addresses
+    (`licence_texts`) and the disclaimer, and `save_chart` writes credit, licence and
+    disclaimer into PNG, SVG and PDF metadata. The index page states each chart's own
+    licence, since locations can override `models`. `--csv` prints the credit, and
+    `--save-raw` stores it in the JSON.
   - Before supporting a model from a new provider, add its credit to `DATA_SOURCES` in
     `models.py` and check its licence on https://open-meteo.com/en/licence.
   - Never vendor third-party code or bundle plotly.js (`include_plotlyjs="cdn"`) without

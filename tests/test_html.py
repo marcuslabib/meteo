@@ -1,6 +1,12 @@
 from datetime import UTC, datetime
 
-from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT, page_notes, render_html
+from meteogram.html import (
+    DISCLAIMER_HTML,
+    ECMWF_STATEMENT,
+    credit_links,
+    page_notes,
+    render_html,
+)
 from meteogram.panels import BANDS, DEFAULT_PANELS, OKTA_AXIS, RenderOptions
 
 BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
@@ -62,6 +68,12 @@ def test_page_has_title_ecmwf_statement_and_disclaimer(sample, tmp_path):
 def test_ecmwf_statement_only_when_ecmwf_data_is_shown():
     assert ECMWF_STATEMENT in page_notes(["ecmwf_aifs025_ensemble", "gfs_seamless"])
     assert page_notes(["gfs_seamless"]) == DISCLAIMER_HTML
+
+
+def test_credit_links_the_met_office_and_its_licence():
+    text = credit_links("based on data from Met Office (© Crown copyright, CC BY-SA 4.0)")
+    assert '<a href="https://www.metoffice.gov.uk/">Met Office</a>' in text
+    assert '<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>' in text
 
 
 def test_footer_links_provider_and_licences(sample, tmp_path):

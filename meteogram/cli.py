@@ -11,10 +11,12 @@ import requests
 
 from meteogram import api
 from meteogram.ensemble import parse
+from meteogram.models import chart_licence, source_credit
 from meteogram.panels import (
     DEFAULT_PANELS,
     PANELS,
     RenderOptions,
+    data_credit,
     format_coords,
     missing_variables,
     required_variables,
@@ -108,7 +110,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
 
     if args.save_raw:
-        api.save_response(args.save_raw, params, payload, ensemble.runs)
+        api.save_response(
+            args.save_raw, params, payload, ensemble.runs, credit=source_credit(ensemble.models)
+        )
 
     missing = missing_variables(ensemble, args.panels)
     if missing:
@@ -137,4 +141,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.csv.parent.mkdir(parents=True, exist_ok=True)
         summary_table(ensemble).to_csv(args.csv, index=False)
         print(f"wrote {args.csv}")
+        print(
+            f"  when sharing it, credit: {data_credit(ensemble.models)}; "
+            f"licensed {chart_licence(ensemble.models)}"
+        )
     return 0

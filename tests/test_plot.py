@@ -4,8 +4,9 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 import pytest
+from PIL import Image
 
-from meteogram.panels import BANDS, OKTA_AXIS, PRECIP_SCALE_HOURS, RenderOptions
+from meteogram.panels import BANDS, DISCLAIMER, OKTA_AXIS, PRECIP_SCALE_HOURS, RenderOptions
 from meteogram.plot import render
 from meteogram.solar import night_intervals
 from meteogram.stats import accumulate, quantiles
@@ -70,3 +71,25 @@ def test_night_shading_follows_the_location(sample, tmp_path):
     tromso = render(polar, tmp_path / "t.png", ["temperature"], now=BEFORE_SAMPLE)
     assert len(here.axes[0].patches) == 4
     assert len(tromso.axes[0].patches) == 1
+
+
+def test_image_footer_gives_licence_texts_and_disclaimer(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["pressure"], now=BEFORE_SAMPLE)
+    text = fig.get_supxlabel()
+    assert "Licence texts: creativecommons.org/licenses/by/4.0" in text
+    assert "by-sa" not in text
+    assert " ".join(DISCLAIMER.split()) in " ".join(text.split())
+
+
+def test_image_files_carry_credit_licence_and_disclaimer_as_metadata(sample, tmp_path):
+    for suffix in (".png", ".svg", ".pdf"):
+        render(sample, tmp_path / f"m{suffix}", ["pressure"], title="Here", now=BEFORE_SAMPLE)
+    png = Image.open(tmp_path / "m.png").text
+    assert png["Title"] == "Here"
+    assert png["Copyright"].startswith("Weather data by Open-Meteo.com (CC BY 4.0)")
+    assert png["Copyright"].endswith("Licence texts: creativecommons.org/licenses/by/4.0")
+    assert png["Disclaimer"] == DISCLAIMER
+    svg = (tmp_path / "m.svg").read_text()
+    assert "<dc:rights>" in svg and "chart licensed CC BY 4.0" in svg
+    assert "<dc:title>Here</dc:title>" in svg
+    assert b"/Subject" in (tmp_path / "m.pdf").read_bytes()

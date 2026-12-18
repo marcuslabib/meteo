@@ -111,13 +111,25 @@ def test_unreadable_config_is_a_usage_error(tmp_path):
 def test_attribution_adds_ecmwf_statement_only_when_ecmwf_data_is_shown():
     with_ecmwf = site.attribution_html(["ecmwf_ifs025_ensemble"])
     assert site.ECMWF_STATEMENT in with_ecmwf
-    assert "chart licensed <a" in with_ecmwf
     assert "by-sa" not in with_ecmwf
     noaa_only = site.attribution_html(["gfs_seamless"])
     assert "NOAA NCEP" in noaa_only
     assert site.ECMWF_STATEMENT not in noaa_only
     with_met_office = site.attribution_html(["ukmo_global_ensemble_20km"])
-    assert 'licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">' in with_met_office
+    assert '<a href="https://www.metoffice.gov.uk/">Met Office</a>' in with_met_office
+    assert "CC BY-SA 4.0</a>)" in with_met_office
+
+
+def test_index_states_each_charts_own_licence():
+    plain = site.Location(name="A", slug="a", latitude=0, longitude=0, models=("gfs_seamless",))
+    with_met_office = replace(plain, name="B", slug="b", models=("ukmo_global_ensemble_20km",))
+    page = site.index_html([plain, with_met_office], datetime(2026, 12, 11, tzinfo=UTC), None)
+    sections = page.split("<section>")[1:]
+    by = 'chart licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
+    by_sa = 'chart licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">'
+    assert by in sections[0]
+    assert by_sa in sections[1]
+    assert "chart licensed" not in page.split("<footer")[1]
 
 
 def test_precip_from_in_defaults_applies_to_every_location_and_must_be_a_time():

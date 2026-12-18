@@ -15,6 +15,7 @@ from meteogram.panels import (
     build_panel,
     footer,
     legend_label,
+    licence_texts,
     parse_local_time,
     resolve_precip_from,
 )
@@ -71,6 +72,14 @@ def test_legend_label_shows_members_and_run_time(sample):
     sample.runs.clear()
     assert legend_label(sample, "dwd_icon_d2_eps", styles["dwd_icon_d2_eps"]) == (
         "DWD ICON-D2-EPS (4)"
+    )
+
+
+def test_licence_texts_add_share_alike_only_for_met_office_data():
+    by = "creativecommons.org/licenses/by/4.0"
+    assert licence_texts(["gfs_seamless"]) == f"Licence texts: {by}"
+    assert licence_texts(["gfs_seamless", "ukmo_global_ensemble_20km"]) == (
+        f"Licence texts: {by} · creativecommons.org/licenses/by-sa/4.0"
     )
 
 

@@ -13,9 +13,10 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from meteogram.ensemble import Ensemble
-from meteogram.models import ModelStyle, assign_styles, data_sources
+from meteogram.models import LICENCE_URLS, ModelStyle, assign_styles, data_sources
 from meteogram.panels import (
     DEFAULT_PANELS,
+    DISCLAIMER,
     Curve,
     PanelData,
     RenderOptions,
@@ -37,8 +38,8 @@ LEGEND_COLUMNS = 2
 FOOTER_PX = 80
 LINKS = {
     "Open-Meteo.com": "https://open-meteo.com/",
-    "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
-    "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "Met Office": "https://www.metoffice.gov.uk/",
+    **LICENCE_URLS,
 }
 
 ECMWF_STATEMENT = (
@@ -47,10 +48,7 @@ ECMWF_STATEMENT = (
     "or omission in the data, their availability, or for any loss or damage arising from "
     "their use."
 )
-DISCLAIMER_HTML = (
-    "Not an official weather forecast. Provided as is, without any warranty; "
-    "do not rely on it for safety-relevant decisions."
-)
+DISCLAIMER_HTML = html.escape(DISCLAIMER)
 
 
 def render_html(
