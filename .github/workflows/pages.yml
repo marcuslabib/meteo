@@ -2,8 +2,8 @@ name: Pages
 
 on:
   schedule:
-    # UTC (08:47 CET, 09:47 CEST). Off the full hour: scheduled runs are often delayed at :00.
-    - cron: "47 7 * * *"
+    # UTC (04:17, 11:17, 18:17 CET). Off the full hour: scheduled runs are often delayed at :00.
+    - cron: "17 3,10,17 * * *"
   push:
     branches: [main]
   workflow_dispatch:
