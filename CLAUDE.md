@@ -104,12 +104,14 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - New panel: add a `Panel` to `PANELS` in `panels.py`, listing the variables it needs.
   The CLI requests the union of variables over the selected panels. Both renderers
   handle `Spread`/`Dots`; a new layer type needs code in both.
-- Where a value sits in time (owner's decisions, 2026-12): instantaneous variables
-  (temperature, cloud cover, wind, pressure) are drawn at their time stamp. The
-  precipitation probability covers the hour ending at its stamp and is drawn as a dot at
-  the middle of that hour (`Dots`, 11:30 for the 12:00 value), without connecting lines;
-  the HTML hover names the hour. Accumulations are sums up to the stamp, and the HTML
-  hover says "Accumulated until …" (`hover_title`).
+- Where a value sits in time (Open-Meteo's "valid time", docs read 2026-12-21; display is
+  the owner's decision): temperature, cloud cover, wind speed and pressure are
+  instantaneous and drawn at their time stamp. The precipitation probability covers the
+  hour ending at its stamp and is drawn as a dot at the middle of that hour (`Dots`,
+  11:30 for the 12:00 value), without connecting lines; the HTML hover names the hour.
+  Accumulations are sums up to the stamp, and the HTML hover says "Accumulated until …"
+  (`hover_title`). Wind gusts are the maximum of the preceding hour but are still drawn
+  as a line at the stamp.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
   config expires instead of breaking later site builds. Unparseable values are errors.
