@@ -83,12 +83,16 @@ class Dots:
     """Indexed by the middle of the hour."""
 
 
+def _is_now(value: str | datetime) -> bool:
+    return isinstance(value, str) and value.strip().lower() == "now"
+
+
 def parse_local_time(value: str | datetime, timezone: str) -> pd.Timestamp:
     """``now`` or a date and time; without a UTC offset it is read as local time in ``timezone``.
 
     Raises ValueError if ``value`` is not a date and time.
     """
-    if isinstance(value, str) and value.strip().lower() == "now":
+    if _is_now(value):
         return pd.Timestamp.now(tz=timezone)
     when = pd.Timestamp(value)
     if pd.isna(when):
@@ -99,14 +103,20 @@ def parse_local_time(value: str | datetime, timezone: str) -> pd.Timestamp:
 
 
 def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.Timestamp | None:
-    """Time step to accumulate precipitation from, snapped to the hour at or before ``value``.
+    """Time step to accumulate precipitation from; ``now`` is the start of the current hour.
 
     None, as if no reference were given, when ``value`` is None or lies outside the forecast,
     so a fixed date in a configuration expires instead of failing once the data moves past it.
+
+    Raises ValueError unless ``value`` is ``now`` or a full hour in the forecast's time zone,
+    also outside the forecast: the data is hourly sums, so a sum cannot start within an hour.
     """
     if value is None:
         return None
     when = parse_local_time(value, ensemble.timezone)
+    within_an_hour = when.minute or when.second or when.microsecond or when.nanosecond
+    if within_an_hour and not _is_now(value):
+        raise ValueError(f"not a full hour in {ensemble.timezone}: {value!r}")
     if not ensemble.time[0] <= when <= ensemble.time[-1]:
         return None
     return ensemble.step_at_or_before(when)

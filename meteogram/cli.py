@@ -60,10 +60,10 @@ def build_parser() -> argparse.ArgumentParser:
     forecast.add_argument(
         "--precip-from",
         metavar="TIME",
-        help="accumulate precipitation and snowfall only from TIME on, e.g. '2026-12-12 14:00' "
-        "(local time of the location), '2026-12-12T12:00Z' or 'now'; snapped to the full hour "
-        "at or before it. The y-axis is zoomed to the 12 h after it. A TIME outside the "
-        "forecast is ignored",
+        help="accumulate precipitation and snowfall only from TIME on: a full hour such as "
+        "'2026-12-12 14:00' (local time of the location) or '2026-12-12T12:00Z', or 'now' for "
+        "the start of the current hour. The y-axis is zoomed to the 12 h after it. A TIME "
+        "outside the forecast is ignored",
     )
 
     io = parser.add_argument_group("input/output")

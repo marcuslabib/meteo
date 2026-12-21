@@ -48,7 +48,7 @@ class Location:
     models: tuple[str, ...] = api.DEFAULT_MODELS
     panels: tuple[str, ...] = DEFAULT_PANELS
     precip_from: str | datetime | None = None
-    """Reference for accumulated precipitation; ignored while outside the forecast."""
+    """Full hour to accumulate precipitation from; ignored while outside the forecast."""
 
 
 def slugify(name: str) -> str:
@@ -124,7 +124,11 @@ def build_site(
         if missing:
             failures.append(f"{location.name}: data has no {', '.join(missing)}")
             continue
-        options = RenderOptions(precip_from=resolve_precip_from(location.precip_from, ensemble))
+        try:
+            options = RenderOptions(precip_from=resolve_precip_from(location.precip_from, ensemble))
+        except ValueError as exc:
+            failures.append(f"{location.name}: precip_from: {exc}")
+            continue
         if location.precip_from is not None and options.precip_from is None:
             print(f"{location.name}: precip_from {location.precip_from} is outside the forecast")
         title = f"Ensemble meteogram · {location.name}"

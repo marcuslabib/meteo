@@ -13,8 +13,8 @@ models = [
     "gfs_seamless",
     "ukmo_global_ensemble_20km",
 ]
-# Accumulate precipitation from this time on ("2026-12-12 13:00" is read as local time of
-# the location). Ignored, as if not set, while it lies outside the forecast.
+# Accumulate precipitation from this full hour on ("2026-12-12 13:00" is read as local time
+# of the location). Ignored, as if not set, while it lies outside the forecast.
 precip_from = "2026-12-25T09:00Z"
 # panels = ["temperature", "precipitation_probability", "precipitation_accumulated",
 #           "snowfall_accumulated", "cloud_cover", "wind_speed", "wind_gusts", "pressure"]

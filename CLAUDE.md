@@ -114,11 +114,16 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   as a line at the stamp.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
-  config expires instead of breaking later site builds. Unparseable values are errors.
-  Inside the forecast, the accumulated-precipitation panel restarts each member's sum at 0
-  at that hour, leaves earlier hours empty, and sets the y-axis top to the highest
-  5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
-  the top on purpose, to zoom in on that window.
+  config expires instead of breaking later site builds. Unparseable values are errors, and
+  so is a time that is not a full hour in the location's time zone, also outside the
+  forecast (owner's decision, 2026-12): sums are hourly and cannot start within an hour.
+  `now` is the one exception and means the start of the current hour. The API's hourly
+  steps are full local hours, also in half-hour zones (checked 2026-12-21 for
+  Asia/Kolkata). Inside the forecast, the accumulated-precipitation panel restarts each
+  member's sum at 0 at that hour, so the first value that can be above 0 is one hour later
+  and is that hour's precipitation; it leaves earlier hours empty, and sets the y-axis top
+  to the highest 5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later
+  values run off the top on purpose, to zoom in on that window.
 - Colours are fixed per model family in `models.py`, never assigned by position.
   Only the first three palette slots stay distinguishable (including for colour-vision
   deficiency) when every pair can overlap, so they go to the families used by default

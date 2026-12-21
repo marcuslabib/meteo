@@ -164,3 +164,16 @@ def test_build_applies_precip_from_and_ignores_it_outside_the_forecast(
     assert "Accumulated precipitation since Sat 12.12. 13:00" in (tmp_path / "in.html").read_text()
     assert "Accumulated precipitation since" not in (tmp_path / "out.html").read_text()
     assert "Out: precip_from 2026-12-01T12:00Z is outside the forecast" in capsys.readouterr().out
+
+
+def test_build_fails_a_location_whose_precip_from_is_no_full_hour(sample, tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "fetch_ensemble", lambda *args: ({}, {}, sample))
+    full = site.Location(
+        name="Full", slug="full", latitude=0, longitude=0, precip_from="2026-12-12T12:00Z"
+    )
+    half = replace(full, name="Half", slug="half", precip_from="2026-12-12T12:30Z")
+    assert site.build_site([half, full], tmp_path) == [
+        "Half: precip_from: not a full hour in Europe/Berlin: '2026-12-12T12:30Z'"
+    ]
+    assert (tmp_path / "full.html").exists()
+    assert not (tmp_path / "half.html").exists()

@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from meteogram import panels
 from meteogram.models import assign_styles
 from meteogram.panels import (
     ECMWF_STATEMENT,
@@ -129,8 +130,34 @@ def test_parse_local_time_rejects_non_times(value):
         parse_local_time(value, "UTC")
 
 
-def test_precip_reference_snaps_to_the_hour_and_is_ignored_outside_the_forecast(sample):
+def test_precip_reference_is_a_time_step_and_is_ignored_outside_the_forecast(sample):
     assert resolve_precip_from(None, sample) is None
-    assert resolve_precip_from("2026-12-12T12:30Z", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-12T12:00Z", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-12 13:00", sample) == sample.time[37]
     assert resolve_precip_from("2026-12-01 12:00", sample) is None
     assert resolve_precip_from("2026-12-20 12:00", sample) is None
+
+
+@pytest.mark.parametrize(
+    "value", ["2026-12-12T12:30Z", "2026-12-12 13:00:01", "2026-12-01 12:30", "2026-12-20 12:30"]
+)
+def test_precip_reference_within_an_hour_is_an_error_also_outside_the_forecast(sample, value):
+    with pytest.raises(ValueError, match="not a full hour in Europe/Berlin"):
+        resolve_precip_from(value, sample)
+
+
+def test_precip_reference_now_is_the_start_of_the_current_hour(sample, monkeypatch):
+    during_an_hour = pd.Timestamp("2026-12-12 13:40", tz="Europe/Berlin")
+    monkeypatch.setattr(panels, "parse_local_time", lambda value, timezone: during_an_hour)
+    assert resolve_precip_from("now", sample) == sample.time[37]
+    assert resolve_precip_from(" NOW ", sample) == sample.time[37]
+
+
+def test_accumulation_is_zero_at_the_reference_and_the_next_hours_precipitation_after_it(sample):
+    start, next_hour = sample.time[37], sample.time[38]
+    panel = build_panel("precipitation_accumulated", sample, RenderOptions(precip_from=start))
+    for layer in panel.layers:
+        members = sample.members("precipitation", layer.model)
+        assert layer.median.loc[: sample.time[36]].isna().all()
+        assert layer.median.loc[start] == 0.0
+        assert layer.median.loc[next_hour] == pytest.approx(members.loc[next_hour].median())
