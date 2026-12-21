@@ -45,10 +45,11 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
   Quantiles use Weibull plotting positions (k-th of n members = k/(n+1)), so that a
   p–q band of a calibrated ensemble holds the observation with probability q − p.
-- `meteogram/models.py`: model labels, colour per model family, line style per variant.
+- `meteogram/models.py`: model labels, colour per model family, line style and marker per
+  variant.
 - `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
-  (`Spread` = median + one band per `BANDS` range, `Curve`) plus title, unit and y-axis
-  hints as `PanelData`; also legend, heading and footer texts.
+  (`Spread` = median + one band per `BANDS` range, `Dots` = one value per hour) plus
+  title, unit and y-axis hints as `PanelData`; also legend, heading and footer texts.
 - `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
@@ -102,7 +103,13 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 
 - New panel: add a `Panel` to `PANELS` in `panels.py`, listing the variables it needs.
   The CLI requests the union of variables over the selected panels. Both renderers
-  handle `Spread`/`Curve`; a new layer type needs code in both.
+  handle `Spread`/`Dots`; a new layer type needs code in both.
+- Where a value sits in time (owner's decisions, 2026-12): instantaneous variables
+  (temperature, cloud cover, wind, pressure) are drawn at their time stamp. The
+  precipitation probability covers the hour ending at its stamp and is drawn as a dot at
+  the middle of that hour (`Dots`, 11:30 for the 12:00 value), without connecting lines;
+  the HTML hover names the hour. Accumulations are sums up to the stamp, and the HTML
+  hover says "Accumulated until …" (`hover_title`).
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
   config expires instead of breaking later site builds. Unparseable values are errors.

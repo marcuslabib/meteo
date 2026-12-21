@@ -6,7 +6,8 @@ side by side. Data comes from the
 
 Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5–95 %
 member ranges (darker and lighter shading), hourly and in local time, with night shaded
-grey (precipitation probability is one line per model):
+grey (precipitation probability is one dot per model and hour, at the middle of the hour
+it covers):
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h
@@ -15,8 +16,8 @@ grey (precipitation probability is one line per model):
 - 10 m wind speed and gusts
 - sea-level pressure
 
-Colours mark the model family (DWD ICON, ECMWF, UKMO, …); line style marks
-variants within a family. The legend shows each model's member count and, where
+Colours mark the model family (DWD ICON, ECMWF, UKMO, …); line style and dot shape
+mark variants within a family. The legend shows each model's member count and, where
 Open-Meteo publishes it, the run the data comes from (e.g. `run 11.12. 06Z`).
 
 Output is a PNG (or SVG/PDF, by file extension) and optionally an interactive

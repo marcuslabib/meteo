@@ -1,6 +1,7 @@
 import re
 from datetime import UTC, datetime
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -10,7 +11,7 @@ from meteogram.panels import (
     OKTA_AXIS,
     PANELS,
     PERCENT_AXIS,
-    Curve,
+    Dots,
     RenderOptions,
     Spread,
     attribution,
@@ -21,6 +22,7 @@ from meteogram.panels import (
     parse_local_time,
     resolve_precip_from,
 )
+from meteogram.stats import exceedance_probability
 
 
 @pytest.mark.parametrize("key", list(PANELS))
@@ -46,11 +48,23 @@ def test_cloud_cover_is_an_ensemble_spread_in_oktas(sample):
         assert frame.diff(axis=1).iloc[:, 1:].ge(0).all().all()
 
 
-def test_precipitation_probability_is_an_hourly_step_curve_in_percent(sample):
+def test_precipitation_probability_is_a_dot_per_hour_at_mid_hour_in_percent(sample):
     panel = build_panel("precipitation_probability", sample, RenderOptions())
-    assert all(isinstance(layer, Curve) and layer.hourly_sum for layer in panel.layers)
+    assert all(isinstance(layer, Dots) for layer in panel.layers)
     assert panel.unit == "%"
     assert panel.y_axis == PERCENT_AXIS
+    for layer in panel.layers:
+        hour_ending_at_stamp = exceedance_probability(
+            sample.members("precipitation", layer.model), 0.1
+        )
+        assert list(layer.values.index) == list(sample.time - pd.Timedelta(minutes=30))
+        np.testing.assert_array_equal(layer.values, hour_ending_at_stamp * 100)
+
+
+def test_only_accumulation_panels_head_the_values_of_a_time_step_with_accumulated_until(sample):
+    for key in PANELS:
+        expected = "Accumulated until {time}" if "accumulated" in key else None
+        assert build_panel(key, sample, RenderOptions()).hover_title == expected
 
 
 def test_precip_from_only_affects_accumulation_panels(sample):

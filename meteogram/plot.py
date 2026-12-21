@@ -21,7 +21,7 @@ from meteogram.models import ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
     DISCLAIMER,
-    Curve,
+    Dots,
     PanelData,
     RenderOptions,
     Spread,
@@ -35,6 +35,8 @@ from meteogram.solar import night_intervals
 from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
 
 LINE_WIDTH = 1.6
+DOT_SIZE = 3.5
+"""Marker diameter in points."""
 TITLE_INCHES = 0.4
 LEGEND_ROW_INCHES = 0.26
 LEGEND_COLUMNS = 3
@@ -87,7 +89,8 @@ def render(
             ax.axvline(now, color=INK, lw=1, ls=(0, (2, 2)), zorder=4)
 
     _format_time_axis(axes[-1], ensemble.time, tz)
-    _legend(fig, ensemble, styles, top=1 - TITLE_INCHES / fig_height)
+    dots = any(isinstance(layer, Dots) for panel in panels for layer in panel.layers)
+    _legend(fig, ensemble, styles, top=1 - TITLE_INCHES / fig_height, dots=dots)
     fig.text(
         0.01,
         1 - 0.12 / fig_height,
@@ -131,16 +134,14 @@ def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> No
                     band.low.index, band.low, band.high, color=style.color, alpha=alpha, lw=0
                 )
             ax.plot(layer.median.index, layer.median, color=style.color, ls=style.linestyle)
-        elif isinstance(layer, Curve):
-            ax.plot(
-                layer.values.index,
-                layer.values,
-                color=style.color,
-                ls=style.linestyle,
-                drawstyle="steps-pre" if layer.hourly_sum else "default",
-            )
+        elif isinstance(layer, Dots):
+            ax.plot(layer.values.index, layer.values, color=style.color, ls="none", **_dots(style))
     for line in ax.get_lines():
         line.set_linewidth(LINE_WIDTH)
+
+
+def _dots(style: ModelStyle) -> dict[str, object]:
+    return {"marker": style.marker, "markersize": DOT_SIZE, "markeredgewidth": 0}
 
 
 def _style_panel(ax: Axes, panel: PanelData) -> None:
@@ -180,11 +181,20 @@ def _format_time_axis(ax: Axes, time: pd.DatetimeIndex, tz: ZoneInfo) -> None:
         label.set_horizontalalignment("left")
 
 
-def _legend(fig: Figure, ensemble: Ensemble, styles: dict[str, ModelStyle], top: float) -> None:
+def _legend(
+    fig: Figure, ensemble: Ensemble, styles: dict[str, ModelStyle], top: float, dots: bool
+) -> None:
     handles = [
         (
             *(Patch(color=style.color, alpha=alpha, lw=0) for alpha in BAND_ALPHAS),
-            Line2D([], [], color=style.color, ls=style.linestyle, lw=LINE_WIDTH),
+            Line2D(
+                [],
+                [],
+                color=style.color,
+                ls=style.linestyle,
+                lw=LINE_WIDTH,
+                **(_dots(style) if dots else {}),
+            ),
         )
         for style in styles.values()
     ]

@@ -35,6 +35,24 @@ def test_cloud_cover_is_bands_and_median_per_model_on_an_okta_axis(sample, tmp_p
     assert [shape for shape in fig.layout.shapes if shape.type == "rect"]
 
 
+def test_precipitation_probability_is_dots_at_mid_hour_that_name_their_hour(sample, tmp_path):
+    fig = render_html(sample, tmp_path / "m.html", ["precipitation_probability"], now=BEFORE_SAMPLE)
+    assert [trace.mode for trace in fig.data] == ["markers"] * len(sample.models)
+    first = fig.data[0]
+    assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
+    assert first.customdata[1] == "00:00–01:00"
+    assert "(%{customdata})" in first.hovertemplate
+    assert {trace.marker.symbol for trace in fig.data} == {"circle", "square"}
+
+
+def test_accumulation_panels_head_the_hover_with_accumulated_until(sample, tmp_path):
+    fig = render_html(
+        sample, tmp_path / "m.html", ["temperature", "snowfall_accumulated"], now=BEFORE_SAMPLE
+    )
+    assert fig.layout.xaxis.unifiedhovertitle.text is None
+    assert fig.layout.xaxis2.unifiedhovertitle.text == "Accumulated until %{x|%a %d.%m. %H:%M}"
+
+
 def test_line_panels_get_night_shading_and_the_reference_marker(sample, tmp_path):
     options = RenderOptions(precip_from=sample.time[30])
     fig = render_html(

@@ -20,8 +20,10 @@ from meteogram.stats import accumulate, exceedance_probability, quantiles
 
 BANDS = ((0.05, 0.95), (0.1, 0.9))
 """Quantile ranges shaded around the median, outermost first."""
+HOUR = pd.Timedelta(hours=1)
 PRECIP_THRESHOLD_MM = 0.1
 PRECIP_SCALE_HOURS = 12
+ACCUMULATED_UNTIL = "Accumulated until {time}"
 ZOOM_MIN_TOP = 0.1
 """Panel unit: 0.1 mm of rain, or 0.1 cm of snow (Open-Meteo: 7 cm snow = 10 mm water)."""
 PERCENT_PER_OKTA = 12.5
@@ -73,11 +75,12 @@ class Spread:
 
 
 @dataclass(frozen=True)
-class Curve:
+class Dots:
+    """One value per hour, drawn as a dot at the middle of the hour it covers."""
+
     model: str
     values: pd.Series
-    hourly_sum: bool = False
-    """Each value covers the hour ending at its time stamp (drawn as steps)."""
+    """Indexed by the middle of the hour."""
 
 
 def parse_local_time(value: str | datetime, timezone: str) -> pd.Timestamp:
@@ -109,7 +112,7 @@ def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.
     return ensemble.step_at_or_before(when)
 
 
-Layer = Spread | Curve
+Layer = Spread | Dots
 Build = Callable[[Ensemble, RenderOptions], list[Layer]]
 
 
@@ -124,6 +127,8 @@ class Panel:
     floor_zero: bool = False
     uses_precip_from: bool = False
     unit: str | None = None
+    hover_title: str | None = None
+    """Heading over the values of one time step, with ``{time}``. None: the time alone."""
 
 
 @dataclass(frozen=True)
@@ -137,6 +142,8 @@ class PanelData:
     y_top: float | None = None
     """Top of the y-axis when zooming in after ``reference``."""
     reference: pd.Timestamp | None = None
+    hover_title: str | None = None
+    """See ``Panel.hover_title``; for renderers that show the values of one time step."""
 
 
 def _spreads(
@@ -163,14 +170,12 @@ def _accumulated(variable: str) -> Build:
 
 def _probability(variable: str, threshold: float) -> Build:
     def build(ensemble: Ensemble, options: RenderOptions) -> list[Layer]:
-        return [
-            Curve(
-                model,
-                exceedance_probability(ensemble.members(variable, model), threshold) * 100,
-                hourly_sum=True,
-            )
-            for model in ensemble.models_for(variable)
-        ]
+        layers: list[Layer] = []
+        for model in ensemble.models_for(variable):
+            percent = exceedance_probability(ensemble.members(variable, model), threshold) * 100
+            # A value stamped t is for the hour ending at t.
+            layers.append(Dots(model, percent.set_axis(percent.index - HOUR / 2)))
+        return layers
 
     return build
 
@@ -192,6 +197,7 @@ PANELS: dict[str, Panel] = {
         _accumulated("precipitation"),
         floor_zero=True,
         uses_precip_from=True,
+        hover_title=ACCUMULATED_UNTIL,
     ),
     "cloud_cover": Panel(
         "Cloud cover ({unit})",
@@ -212,6 +218,7 @@ PANELS: dict[str, Panel] = {
         _accumulated("snowfall"),
         floor_zero=True,
         uses_precip_from=True,
+        hover_title=ACCUMULATED_UNTIL,
     ),
     "pressure": Panel(
         "Pressure at sea level ({unit})", ("pressure_msl",), _spreads("pressure_msl")
@@ -253,6 +260,7 @@ def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelDa
         y_floor_zero=panel.floor_zero,
         y_top=_zoom_top(layers, reference) if reference is not None else None,
         reference=reference,
+        hover_title=panel.hover_title,
     )
 
 
