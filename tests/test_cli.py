@@ -75,7 +75,7 @@ def test_latitude_without_longitude_is_a_usage_error():
 
 
 @pytest.mark.parametrize(
-    "value", ["2026-12-12T12:00Z", "2026-12-12 13:00", "2026-12-12T13:30+01:00"]
+    "value", ["2026-12-12T12:00Z", "2026-12-12 13:00", "2026-12-12T13:00+01:00"]
 )
 def test_precip_from_accepts_utc_local_and_offset_times(sample_path, tmp_path, value):
     out = tmp_path / "m.png"
@@ -92,9 +92,10 @@ def test_precip_from_outside_the_forecast_is_ignored(sample_path, tmp_path, valu
     assert "outside the forecast" in capsys.readouterr().err
 
 
-def test_unparseable_precip_from_is_a_usage_error(sample_path):
+@pytest.mark.parametrize("value", ["garbage", "2026-12-12 13:30", "2026-12-01 12:30"])
+def test_precip_from_that_is_no_full_hour_is_a_usage_error(sample_path, value):
     with pytest.raises(SystemExit) as exc:
-        main(["--input", str(sample_path), "--precip-from", "garbage"])
+        main(["--input", str(sample_path), "--precip-from", value])
     assert exc.value.code == 2
 
 

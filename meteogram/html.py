@@ -18,19 +18,21 @@ from meteogram.panels import (
     DEFAULT_PANELS,
     DISCLAIMER,
     ECMWF_STATEMENT,
-    Curve,
+    HOUR,
+    Dots,
     PanelData,
     RenderOptions,
     Spread,
     band_label,
     build_panel,
+    consensus_label,
     footer,
     heading,
     legend_label,
     shows_ecmwf,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, CONSENSUS, GRID, INK, INK_SECONDARY, NIGHT
 
 FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 PANEL_PX = 210
@@ -38,6 +40,9 @@ TITLE_PX = 40
 LEGEND_ROW_PX = 30
 LEGEND_COLUMNS = 2
 FOOTER_PX = 80
+DOT_PX = 6
+CONSENSUS_GROUP = "all members"
+HOVER_TIME = "%a %d.%m. %H:%M"
 LINKS = {
     "Open-Meteo.com": "https://open-meteo.com/",
     "Met Office": "https://www.metoffice.gov.uk/",
@@ -90,9 +95,13 @@ def render_html(
     in_legend: set[str] = set()
     for row, panel in enumerate(panels, start=1):
         axis = "" if row == 1 else str(row)
+        _add_consensus(fig, row, panel, ensemble, in_legend)
         for layer in panel.layers:
             _add_layer(fig, row, layer, panel, ensemble, styles[layer.model], in_legend)
         _scale_y(fig, row, panel)
+        if panel.hover_title is not None:
+            hover_title = panel.hover_title.format(time=f"%{{x|{HOVER_TIME}}}")
+            fig.update_xaxes(row=row, col=1, unifiedhovertitle={"text": hover_title})
         for start, end in nights:
             fig.add_vrect(
                 x0=_wall(start),
@@ -119,7 +128,7 @@ def render_html(
                     line={"color": color, "width": 1, "dash": dash},
                 )
 
-    legend_rows = -(-len(styles) // LEGEND_COLUMNS)
+    legend_rows = -(-len(in_legend) // LEGEND_COLUMNS)
     top = TITLE_PX + LEGEND_ROW_PX * legend_rows + 40
     height = top + FOOTER_PX + int(PANEL_PX * sum(heights))
     fig.update_layout(
@@ -156,7 +165,7 @@ def render_html(
         gridcolor=GRID,
         linecolor=AXIS,
         tickcolor=AXIS,
-        hoverformat="%a %d.%m. %H:%M",
+        hoverformat=HOVER_TIME,
         tickformat="%H:%M\n%a %d.%m.",
         showspikes=True,
         spikemode="across",
@@ -220,10 +229,41 @@ def _wall(times: pd.DatetimeIndex | pd.Timestamp) -> pd.DatetimeIndex | pd.Times
     return times.tz_localize(None)
 
 
+def _add_consensus(
+    fig: go.Figure, row: int, panel: PanelData, ensemble: Ensemble, in_legend: set[str]
+) -> None:
+    if panel.consensus is None:
+        return
+    values = panel.consensus.dropna()
+    hours = _hours(values.index)
+    decimals = 0 if any(isinstance(layer, Dots) for layer in panel.layers) else 1
+    fig.add_trace(
+        go.Scatter(
+            # An hvh step changes half-way between two points, which is where the hour of a
+            # mid-hour value ends; the last hour needs a point at its end for its second half.
+            x=_wall(values.index.insert(len(values), values.index[-1] + HOUR / 2)),
+            y=[*values, values.iloc[-1]],
+            text=[*hours, hours[-1]],
+            mode="lines",
+            line={"color": CONSENSUS, "width": 2, "shape": "hvh"},
+            hovertemplate=(
+                f"All members: %{{y:.{decimals}f}} {panel.unit} (%{{text}})<extra></extra>"
+            ),
+            name=consensus_label(ensemble),
+            legendgroup=CONSENSUS_GROUP,
+            legendrank=1001,
+            showlegend=CONSENSUS_GROUP not in in_legend,
+        ),
+        row=row,
+        col=1,
+    )
+    in_legend.add(CONSENSUS_GROUP)
+
+
 def _add_layer(
     fig: go.Figure,
     row: int,
-    layer: Spread | Curve,
+    layer: Spread | Dots,
     panel: PanelData,
     ensemble: Ensemble,
     style: ModelStyle,
@@ -233,18 +273,21 @@ def _add_layer(
         "legendgroup": layer.model,
         "name": legend_label(ensemble, layer.model, style),
         "showlegend": layer.model not in in_legend,
-        "mode": "lines",
     }
     in_legend.add(layer.model)
-    line = {"color": style.color, "width": 2, "dash": style.dash}
-    if isinstance(layer, Curve):
+    dots = {
+        "mode": "markers",
+        "marker": {"color": style.color, "size": DOT_PX, "symbol": style.symbol},
+    }
+    if isinstance(layer, Dots):
         values = layer.values.dropna()
         fig.add_trace(
             go.Scatter(
                 x=_wall(values.index),
                 y=values,
-                line={**line, "shape": "vh" if layer.hourly_sum else "linear"},
-                hovertemplate=f"{style.label}: %{{y:.0f}} {panel.unit}<extra></extra>",
+                text=_hours(values.index),
+                hovertemplate=f"{style.label}: %{{y:.0f}} {panel.unit} (%{{text}})<extra></extra>",
+                **dots,
                 **common,
             ),
             row=row,
@@ -281,20 +324,31 @@ def _add_layer(
         f"{band_label(band.levels)}: %{{customdata[{2 * i}]:.1f}}–%{{customdata[{2 * i + 1}]:.1f}}"
         for i, band in reversed(list(enumerate(layer.bands)))
     )
+    if layer.mid_hour:
+        median = {**dots, "text": _hours(frame.index)}
+        ranges = f"%{{text}}; {ranges}"
+    else:
+        median = {"mode": "lines", "line": {"color": style.color, "width": 2, "dash": style.dash}}
     fig.add_trace(
         go.Scatter(
             x=x,
             y=frame["median"],
-            line=line,
             customdata=frame.drop(columns="median").to_numpy(),
             hovertemplate=(
                 f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} ({ranges})<extra></extra>"
             ),
+            **median,
             **common,
         ),
         row=row,
         col=1,
     )
+
+
+def _hours(mid_hours: pd.DatetimeIndex) -> list[str]:
+    """The hour around each time, as ``05:00–06:00``."""
+    spans = zip(mid_hours - HOUR / 2, mid_hours + HOUR / 2, strict=True)
+    return [f"{start:%H:%M}–{end:%H:%M}" for start, end in spans]
 
 
 def _scale_y(fig: go.Figure, row: int, panel: PanelData) -> None:

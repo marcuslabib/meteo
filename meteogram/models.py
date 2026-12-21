@@ -25,6 +25,8 @@ LINESTYLES: tuple[str | tuple, ...] = (
     (0, (6, 2, 1, 2)),
 )
 PLOTLY_DASHES = ("solid", "dash", "dot", "dashdot")
+MARKERS = ("o", "s", "D", "^")
+PLOTLY_SYMBOLS = ("circle", "square", "diamond", "triangle-up")
 
 # Checked in order: AIFS and MeteoSwiss names also contain "ecmwf" / "icon".
 _FAMILIES: tuple[tuple[str, tuple[str, ...], int], ...] = (
@@ -101,6 +103,10 @@ class ModelStyle:
     """Matplotlib line style."""
     dash: str
     """The same line style for plotly."""
+    marker: str
+    """Matplotlib marker where a panel draws dots, which cannot show the line style."""
+    symbol: str
+    """The same marker for plotly."""
 
 
 def family(model: str) -> tuple[str, int | None]:
@@ -112,7 +118,7 @@ def family(model: str) -> tuple[str, int | None]:
 
 
 def assign_styles(models: Sequence[str]) -> dict[str, ModelStyle]:
-    """Colour by model family, line style by variant within the family (in given order)."""
+    """Colour by model family; line style and marker by variant within it (in given order)."""
     families = {model: family(model) for model in models}
     taken = {slot for _, slot in families.values() if slot is not None}
     spare = iter(slot for slot in range(len(PALETTE)) if slot not in taken)
@@ -133,5 +139,7 @@ def assign_styles(models: Sequence[str]) -> dict[str, ModelStyle]:
             color=PALETTE[slot],
             linestyle=LINESTYLES[variant % len(LINESTYLES)],
             dash=PLOTLY_DASHES[variant % len(PLOTLY_DASHES)],
+            marker=MARKERS[variant % len(MARKERS)],
+            symbol=PLOTLY_SYMBOLS[variant % len(PLOTLY_SYMBOLS)],
         )
     return styles

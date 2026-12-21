@@ -4,8 +4,10 @@ from datetime import UTC, datetime
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.lines import Line2D
 from PIL import Image
 
+from meteogram.models import assign_styles
 from meteogram.panels import (
     BANDS,
     DISCLAIMER,
@@ -13,10 +15,12 @@ from meteogram.panels import (
     OKTA_AXIS,
     PRECIP_SCALE_HOURS,
     RenderOptions,
+    build_panel,
 )
 from meteogram.plot import render
 from meteogram.solar import night_intervals
 from meteogram.stats import accumulate, quantiles
+from meteogram.theme import CONSENSUS
 
 BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
 
@@ -70,6 +74,45 @@ def test_cloud_cover_draws_a_median_per_model_on_an_okta_axis(sample, tmp_path):
     assert len(clouds.patches) == len(nights)
     assert clouds.get_ylim() == OKTA_AXIS.range
     assert list(clouds.get_yticks()) == list(OKTA_AXIS.ticks)
+
+
+def test_precipitation_probability_draws_dots_and_the_legend_shows_each_models_marker(
+    sample, tmp_path
+):
+    fig = render(sample, tmp_path / "m.png", ["precipitation_probability"], now=BEFORE_SAMPLE)
+    markers = [style.marker for style in assign_styles(sample.models).values()]
+    _consensus, *dots = fig.axes[0].get_lines()
+    assert [line.get_marker() for line in dots] == markers
+    assert all(line.get_linestyle() == "None" for line in dots)
+    assert [line.get_marker() for line in fig.legends[0].findobj(Line2D)] == [*markers, "None"]
+
+
+def test_consensus_is_a_grey_step_over_each_hour_with_a_legend_entry(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["precipitation_probability"], now=BEFORE_SAMPLE)
+    steps = fig.axes[0].get_lines()[0]
+    assert steps.get_drawstyle() == "steps-post"
+    assert steps.get_color() == CONSENSUS
+    consensus = build_panel("precipitation_probability", sample, RenderOptions()).consensus
+    hour_starts = pd.DatetimeIndex(steps.get_xdata()[:-1])
+    assert list(hour_starts) == list(sample.time - pd.Timedelta(hours=1))
+    np.testing.assert_allclose(np.asarray(steps.get_ydata(), dtype=float)[:-1], consensus)
+    assert steps.get_xdata()[-1] == sample.time[-1]
+    assert [text.get_text() for text in fig.legends[0].get_texts()][-1] == "All members (16)"
+
+
+def test_wind_gusts_draw_the_median_as_dots_over_the_bands(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["wind_gusts"], now=BEFORE_SAMPLE)
+    (gusts,) = fig.axes
+    markers = [style.marker for style in assign_styles(sample.models).values()]
+    _consensus, *medians = gusts.get_lines()
+    assert [line.get_marker() for line in medians] == markers
+    assert all(line.get_linestyle() == "None" for line in medians)
+    assert len(gusts.collections) == len(BANDS) * len(sample.models)
+
+
+def test_legend_has_no_markers_without_a_panel_of_dots(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["temperature"], now=BEFORE_SAMPLE)
+    assert {line.get_marker() for line in fig.legends[0].findobj(Line2D)} == {"None"}
 
 
 def test_night_shading_follows_the_location(sample, tmp_path):

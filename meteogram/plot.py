@@ -21,20 +21,24 @@ from meteogram.models import ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
     DISCLAIMER,
-    Curve,
+    HOUR,
+    Dots,
     PanelData,
     RenderOptions,
     Spread,
     attribution,
     build_panel,
+    consensus_label,
     heading,
     image_footer,
     legend_label,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, CONSENSUS, GRID, INK, INK_SECONDARY, NIGHT
 
 LINE_WIDTH = 1.6
+DOT_SIZE = 3.5
+"""Marker diameter in points."""
 TITLE_INCHES = 0.4
 LEGEND_ROW_INCHES = 0.26
 LEGEND_COLUMNS = 3
@@ -65,7 +69,8 @@ def render(
     footer_text = "\n".join(
         textwrap.fill(line, FOOTER_CHARS, break_on_hyphens=False) for line in image_footer(ensemble)
     )
-    legend_rows = math.ceil(len(styles) / LEGEND_COLUMNS)
+    consensus = any(panel.consensus is not None for panel in panels)
+    legend_rows = math.ceil((len(styles) + consensus) / LEGEND_COLUMNS)
     header = TITLE_INCHES + LEGEND_ROW_INCHES * legend_rows + 0.1
     footer_inches = FOOTER_LINE_INCHES * (footer_text.count("\n") + 1)
     fig_height = header + 0.93 + footer_inches + 1.9 * sum(heights)
@@ -87,7 +92,10 @@ def render(
             ax.axvline(now, color=INK, lw=1, ls=(0, (2, 2)), zorder=4)
 
     _format_time_axis(axes[-1], ensemble.time, tz)
-    _legend(fig, ensemble, styles, top=1 - TITLE_INCHES / fig_height)
+    dots = any(
+        isinstance(layer, Dots) or layer.mid_hour for panel in panels for layer in panel.layers
+    )
+    _legend(fig, ensemble, styles, 1 - TITLE_INCHES / fig_height, dots, consensus)
     fig.text(
         0.01,
         1 - 0.12 / fig_height,
@@ -123,6 +131,11 @@ def _metadata(suffix: str, title: str, models: Sequence[str]) -> dict[str, str] 
 
 
 def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> None:
+    if panel.consensus is not None:
+        hours = panel.consensus.index
+        edges = (hours + HOUR / 2).insert(0, hours[0] - HOUR / 2)
+        heights = [*panel.consensus, panel.consensus.iloc[-1]]
+        ax.plot(edges, heights, color=CONSENSUS, drawstyle="steps-post")
     for layer in panel.layers:
         style = styles[layer.model]
         if isinstance(layer, Spread):
@@ -130,17 +143,16 @@ def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> No
                 ax.fill_between(
                     band.low.index, band.low, band.high, color=style.color, alpha=alpha, lw=0
                 )
-            ax.plot(layer.median.index, layer.median, color=style.color, ls=style.linestyle)
-        elif isinstance(layer, Curve):
-            ax.plot(
-                layer.values.index,
-                layer.values,
-                color=style.color,
-                ls=style.linestyle,
-                drawstyle="steps-pre" if layer.hourly_sum else "default",
-            )
+            median = {"ls": "none", **_dots(style)} if layer.mid_hour else {"ls": style.linestyle}
+            ax.plot(layer.median.index, layer.median, color=style.color, **median)
+        elif isinstance(layer, Dots):
+            ax.plot(layer.values.index, layer.values, color=style.color, ls="none", **_dots(style))
     for line in ax.get_lines():
         line.set_linewidth(LINE_WIDTH)
+
+
+def _dots(style: ModelStyle) -> dict[str, object]:
+    return {"marker": style.marker, "markersize": DOT_SIZE, "markeredgewidth": 0}
 
 
 def _style_panel(ax: Axes, panel: PanelData) -> None:
@@ -180,15 +192,32 @@ def _format_time_axis(ax: Axes, time: pd.DatetimeIndex, tz: ZoneInfo) -> None:
         label.set_horizontalalignment("left")
 
 
-def _legend(fig: Figure, ensemble: Ensemble, styles: dict[str, ModelStyle], top: float) -> None:
-    handles = [
+def _legend(
+    fig: Figure,
+    ensemble: Ensemble,
+    styles: dict[str, ModelStyle],
+    top: float,
+    dots: bool,
+    consensus: bool,
+) -> None:
+    handles: list[object] = [
         (
             *(Patch(color=style.color, alpha=alpha, lw=0) for alpha in BAND_ALPHAS),
-            Line2D([], [], color=style.color, ls=style.linestyle, lw=LINE_WIDTH),
+            Line2D(
+                [],
+                [],
+                color=style.color,
+                ls=style.linestyle,
+                lw=LINE_WIDTH,
+                **(_dots(style) if dots else {}),
+            ),
         )
         for style in styles.values()
     ]
     labels = [legend_label(ensemble, model, style) for model, style in styles.items()]
+    if consensus:
+        handles.append(Line2D([], [], color=CONSENSUS, lw=LINE_WIDTH))
+        labels.append(consensus_label(ensemble))
     fig.legend(
         handles,
         labels,

@@ -1,26 +1,31 @@
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 
+import numpy as np
 import pandas as pd
 import pytest
 
+from meteogram import panels
 from meteogram.models import assign_styles
 from meteogram.panels import (
     ECMWF_STATEMENT,
     OKTA_AXIS,
     PANELS,
     PERCENT_AXIS,
-    Curve,
+    Dots,
     RenderOptions,
     Spread,
     attribution,
     build_panel,
+    consensus_label,
     footer,
     legend_label,
     licence_texts,
     parse_local_time,
     resolve_precip_from,
 )
+from meteogram.stats import exceedance_probability
 
 
 @pytest.mark.parametrize("key", list(PANELS))
@@ -46,11 +51,65 @@ def test_cloud_cover_is_an_ensemble_spread_in_oktas(sample):
         assert frame.diff(axis=1).iloc[:, 1:].ge(0).all().all()
 
 
-def test_precipitation_probability_is_an_hourly_step_curve_in_percent(sample):
+def test_precipitation_probability_is_a_dot_per_hour_at_mid_hour_in_percent(sample):
     panel = build_panel("precipitation_probability", sample, RenderOptions())
-    assert all(isinstance(layer, Curve) and layer.hourly_sum for layer in panel.layers)
+    assert all(isinstance(layer, Dots) for layer in panel.layers)
     assert panel.unit == "%"
     assert panel.y_axis == PERCENT_AXIS
+    for layer in panel.layers:
+        hour_ending_at_stamp = exceedance_probability(
+            sample.members("precipitation", layer.model), 0.1
+        )
+        assert list(layer.values.index) == list(sample.time - pd.Timedelta(minutes=30))
+        np.testing.assert_array_equal(layer.values, hour_ending_at_stamp * 100)
+
+
+def test_wind_gusts_are_a_spread_at_mid_hour_and_no_other_spread_is(sample):
+    for key in PANELS:
+        panel = build_panel(key, sample, RenderOptions())
+        spreads = [layer for layer in panel.layers if isinstance(layer, Spread)]
+        assert {layer.mid_hour for layer in spreads} <= {key == "wind_gusts"}
+    for layer in build_panel("wind_gusts", sample, RenderOptions()).layers:
+        mid_hours = list(sample.time - pd.Timedelta(minutes=30))
+        assert list(layer.median.index) == mid_hours
+        assert all(
+            list(band.low.index) == list(band.high.index) == mid_hours for band in layer.bands
+        )
+        hourly_maximum = sample.members("wind_gusts_10m", layer.model).median(axis=1)
+        np.testing.assert_allclose(layer.median, hourly_maximum)
+
+
+def test_consensus_is_the_statistic_over_all_members_of_all_models_at_mid_hour(sample):
+    mid_hours = list(sample.time - pd.Timedelta(minutes=30))
+    rain = sample.data["precipitation"]
+    probability = build_panel("precipitation_probability", sample, RenderOptions()).consensus
+    assert list(probability.index) == mid_hours
+    np.testing.assert_allclose(
+        probability, (rain >= 0.1).sum(axis=1) / rain.notna().sum(axis=1) * 100
+    )
+    gusts = build_panel("wind_gusts", sample, RenderOptions()).consensus
+    assert list(gusts.index) == mid_hours
+    np.testing.assert_allclose(gusts, sample.data["wind_gusts_10m"].median(axis=1))
+    assert consensus_label(sample) == "All members (16)"
+
+
+def test_consensus_only_for_probability_and_gusts_and_only_with_several_models(sample):
+    with_consensus = {"precipitation_probability", "wind_gusts"}
+    for key in PANELS:
+        consensus = build_panel(key, sample, RenderOptions()).consensus
+        assert (consensus is not None) == (key in with_consensus)
+    one_model = {variable: frame[["ncep_gefs_seamless"]] for variable, frame in sample.data.items()}
+    alone = replace(sample, data=one_model)
+    assert alone.models == ["ncep_gefs_seamless"]
+    for key in with_consensus:
+        assert build_panel(key, alone, RenderOptions()).consensus is None
+    assert "grey steps" not in footer(alone)
+
+
+def test_only_accumulation_panels_head_the_values_of_a_time_step_with_accumulated_until(sample):
+    for key in PANELS:
+        expected = "Accumulated until {time}" if "accumulated" in key else None
+        assert build_panel(key, sample, RenderOptions()).hover_title == expected
 
 
 def test_precip_from_only_affects_accumulation_panels(sample):
@@ -95,6 +154,8 @@ def test_licence_texts_add_share_alike_only_for_met_office_data():
 def test_footer_credits_open_meteo_and_the_upstream_providers_of_the_shown_models(sample):
     legend, credit = footer(sample).split("\n")
     assert "grid point" in legend
+    assert "dots: values for the hour around them" in legend
+    assert "grey steps: all members of all models together" in legend
     assert credit.startswith("Weather data by Open-Meteo.com (CC BY 4.0), based on data from")
     assert "based on data from Deutscher Wetterdienst, ECMWF, NOAA NCEP;" in credit
     assert "Met Office" not in credit
@@ -115,8 +176,34 @@ def test_parse_local_time_rejects_non_times(value):
         parse_local_time(value, "UTC")
 
 
-def test_precip_reference_snaps_to_the_hour_and_is_ignored_outside_the_forecast(sample):
+def test_precip_reference_is_a_time_step_and_is_ignored_outside_the_forecast(sample):
     assert resolve_precip_from(None, sample) is None
-    assert resolve_precip_from("2026-12-12T12:30Z", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-12T12:00Z", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-12 13:00", sample) == sample.time[37]
     assert resolve_precip_from("2026-12-01 12:00", sample) is None
     assert resolve_precip_from("2026-12-20 12:00", sample) is None
+
+
+@pytest.mark.parametrize(
+    "value", ["2026-12-12T12:30Z", "2026-12-12 13:00:01", "2026-12-01 12:30", "2026-12-20 12:30"]
+)
+def test_precip_reference_within_an_hour_is_an_error_also_outside_the_forecast(sample, value):
+    with pytest.raises(ValueError, match="not a full hour in Europe/Berlin"):
+        resolve_precip_from(value, sample)
+
+
+def test_precip_reference_now_is_the_start_of_the_current_hour(sample, monkeypatch):
+    during_an_hour = pd.Timestamp("2026-12-12 13:40", tz="Europe/Berlin")
+    monkeypatch.setattr(panels, "parse_local_time", lambda value, timezone: during_an_hour)
+    assert resolve_precip_from("now", sample) == sample.time[37]
+    assert resolve_precip_from(" NOW ", sample) == sample.time[37]
+
+
+def test_accumulation_is_zero_at_the_reference_and_the_next_hours_precipitation_after_it(sample):
+    start, next_hour = sample.time[37], sample.time[38]
+    panel = build_panel("precipitation_accumulated", sample, RenderOptions(precip_from=start))
+    for layer in panel.layers:
+        members = sample.members("precipitation", layer.model)
+        assert layer.median.loc[: sample.time[36]].isna().all()
+        assert layer.median.loc[start] == 0.0
+        assert layer.median.loc[next_hour] == pytest.approx(members.loc[next_hour].median())

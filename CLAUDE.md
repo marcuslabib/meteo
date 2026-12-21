@@ -45,10 +45,12 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
   Quantiles use Weibull plotting positions (k-th of n members = k/(n+1)), so that a
   p–q band of a calibrated ensemble holds the observation with probability q − p.
-- `meteogram/models.py`: model labels, colour per model family, line style per variant.
+- `meteogram/models.py`: model labels, colour per model family, line style and marker per
+  variant.
 - `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
-  (`Spread` = median + one band per `BANDS` range, `Curve`) plus title, unit and y-axis
-  hints as `PanelData`; also legend, heading and footer texts.
+  (`Spread` = median + one band per `BANDS` range, `Dots` = one value per hour) plus
+  title, unit, y-axis hints and the all-members consensus as `PanelData`; also legend,
+  heading and footer texts.
 - `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
@@ -102,14 +104,35 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 
 - New panel: add a `Panel` to `PANELS` in `panels.py`, listing the variables it needs.
   The CLI requests the union of variables over the selected panels. Both renderers
-  handle `Spread`/`Curve`; a new layer type needs code in both.
+  handle `Spread`/`Dots`; a new layer type needs code in both.
+- Where a value sits in time (Open-Meteo's "valid time", docs read 2026-12-21; display is
+  the owner's decision): temperature, cloud cover, wind speed and pressure are
+  instantaneous and drawn at their time stamp. A value that covers the hour ending at its
+  stamp is drawn as a dot at the middle of that hour (11:30 for the 12:00 value), without
+  connecting lines, and the HTML hover names the hour: the precipitation probability
+  (`Dots`) and the wind gusts, which are the hour's maximum (`Spread` with `mid_hour`:
+  median dots over the bands). Accumulations are sums up to the stamp, and the HTML hover
+  says "Accumulated until …" (`hover_title`). A new panel for a preceding-hour variable
+  follows the same rule.
+- Consensus (owner's decision, 2026-12): the probability and gust panels also draw a grey
+  step over each hour, computed over the members of all models together (`Panel.consensus`,
+  `PanelData.consensus`). Every member weighs the same on purpose, so ECMWF's 51 members
+  count for more than ICON-D2's 20; it is a pooled raw ensemble, not a calibrated blend.
+  The pool shrinks where a model's horizon ends, and requesting the same model twice
+  (ICON-D2 native and regridded, as in `tests/data/`) counts it twice. Not drawn for a
+  single model.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
-  config expires instead of breaking later site builds. Unparseable values are errors.
-  Inside the forecast, the accumulated-precipitation panel restarts each member's sum at 0
-  at that hour, leaves earlier hours empty, and sets the y-axis top to the highest
-  5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later values run off
-  the top on purpose, to zoom in on that window.
+  config expires instead of breaking later site builds. Unparseable values are errors, and
+  so is a time that is not a full hour in the location's time zone, also outside the
+  forecast (owner's decision, 2026-12): sums are hourly and cannot start within an hour.
+  `now` is the one exception and means the start of the current hour. The API's hourly
+  steps are full local hours, also in half-hour zones (checked 2026-12-21 for
+  Asia/Kolkata). Inside the forecast, the accumulated-precipitation panel restarts each
+  member's sum at 0 at that hour, so the first value that can be above 0 is one hour later
+  and is that hour's precipitation; it leaves earlier hours empty, and sets the y-axis top
+  to the highest 5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later
+  values run off the top on purpose, to zoom in on that window.
 - Colours are fixed per model family in `models.py`, never assigned by position.
   Only the first three palette slots stay distinguishable (including for colour-vision
   deficiency) when every pair can overlap, so they go to the families used by default
