@@ -6,8 +6,9 @@ side by side. Data comes from the
 
 Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5–95 %
 member ranges (darker and lighter shading), hourly and in local time, with night shaded
-grey (precipitation probability is one dot per model and hour, at the middle of the hour
-it covers):
+grey. Values that cover an hour instead of a moment are dots at the middle of that hour:
+the precipitation probability (one dot per model, no ranges) and the wind gusts (the
+hour's maximum; median dots over the ranges). Accumulated values are sums up to their time:
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h

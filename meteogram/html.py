@@ -241,19 +241,19 @@ def _add_layer(
         "showlegend": layer.model not in in_legend,
     }
     in_legend.add(layer.model)
+    dots = {
+        "mode": "markers",
+        "marker": {"color": style.color, "size": DOT_PX, "symbol": style.symbol},
+    }
     if isinstance(layer, Dots):
         values = layer.values.dropna()
-        hours = zip(values.index - HOUR / 2, values.index + HOUR / 2, strict=True)
         fig.add_trace(
             go.Scatter(
                 x=_wall(values.index),
                 y=values,
-                mode="markers",
-                marker={"color": style.color, "size": DOT_PX, "symbol": style.symbol},
-                customdata=[f"{start:%H:%M}–{end:%H:%M}" for start, end in hours],
-                hovertemplate=(
-                    f"{style.label}: %{{y:.0f}} {panel.unit} (%{{customdata}})<extra></extra>"
-                ),
+                text=_hours(values.index),
+                hovertemplate=f"{style.label}: %{{y:.0f}} {panel.unit} (%{{text}})<extra></extra>",
+                **dots,
                 **common,
             ),
             row=row,
@@ -290,21 +290,31 @@ def _add_layer(
         f"{band_label(band.levels)}: %{{customdata[{2 * i}]:.1f}}–%{{customdata[{2 * i + 1}]:.1f}}"
         for i, band in reversed(list(enumerate(layer.bands)))
     )
+    if layer.mid_hour:
+        median = {**dots, "text": _hours(frame.index)}
+        ranges = f"%{{text}}; {ranges}"
+    else:
+        median = {"mode": "lines", "line": {"color": style.color, "width": 2, "dash": style.dash}}
     fig.add_trace(
         go.Scatter(
             x=x,
             y=frame["median"],
-            mode="lines",
-            line={"color": style.color, "width": 2, "dash": style.dash},
             customdata=frame.drop(columns="median").to_numpy(),
             hovertemplate=(
                 f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} ({ranges})<extra></extra>"
             ),
+            **median,
             **common,
         ),
         row=row,
         col=1,
     )
+
+
+def _hours(mid_hours: pd.DatetimeIndex) -> list[str]:
+    """The hour around each time, as ``05:00–06:00``."""
+    spans = zip(mid_hours - HOUR / 2, mid_hours + HOUR / 2, strict=True)
+    return [f"{start:%H:%M}–{end:%H:%M}" for start, end in spans]
 
 
 def _scale_y(fig: go.Figure, row: int, panel: PanelData) -> None:

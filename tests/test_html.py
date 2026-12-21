@@ -40,9 +40,29 @@ def test_precipitation_probability_is_dots_at_mid_hour_that_name_their_hour(samp
     assert [trace.mode for trace in fig.data] == ["markers"] * len(sample.models)
     first = fig.data[0]
     assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
-    assert first.customdata[1] == "00:00–01:00"
-    assert "(%{customdata})" in first.hovertemplate
+    assert first.text[1] == "00:00–01:00"
+    assert "(%{text})" in first.hovertemplate
     assert {trace.marker.symbol for trace in fig.data} == {"circle", "square"}
+
+
+def test_wind_gusts_are_median_dots_at_mid_hour_that_name_their_hour(sample, tmp_path):
+    fig = render_html(sample, tmp_path / "m.html", ["wind_gusts"], now=BEFORE_SAMPLE)
+    medians = [trace for trace in fig.data if trace.showlegend]
+    assert [trace.mode for trace in medians] == ["markers"] * len(sample.models)
+    bands = [trace for trace in fig.data if not trace.showlegend]
+    first, band = medians[0], bands[0]
+    assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
+    assert list(band.x) == list(first.x)
+    assert first.text[1] == "00:00–01:00"
+    assert "(%{text}; 10%–90%: " in first.hovertemplate
+
+
+def test_other_spreads_stay_lines_at_their_time_stamp(sample, tmp_path):
+    fig = render_html(sample, tmp_path / "m.html", ["wind_speed"], now=BEFORE_SAMPLE)
+    medians = [trace for trace in fig.data if trace.showlegend]
+    assert [trace.mode for trace in medians] == ["lines"] * len(sample.models)
+    assert "%{text}" not in medians[0].hovertemplate
+    assert str(medians[0].x[1]).replace("T", " ").startswith("2026-12-11 01:00")
 
 
 def test_accumulation_panels_head_the_hover_with_accumulated_until(sample, tmp_path):

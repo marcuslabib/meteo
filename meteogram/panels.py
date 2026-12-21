@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import TypeVar
 
 import pandas as pd
 
@@ -72,6 +73,8 @@ class Spread:
     model: str
     median: pd.Series
     bands: tuple[Band, ...]
+    mid_hour: bool = False
+    """Indexed by the middle of the hour each value covers; the median is drawn as dots."""
 
 
 @dataclass(frozen=True)
@@ -123,6 +126,7 @@ def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.
 
 
 Layer = Spread | Dots
+_Table = TypeVar("_Table", pd.Series, pd.DataFrame)
 Build = Callable[[Ensemble, RenderOptions], list[Layer]]
 
 
@@ -156,9 +160,15 @@ class PanelData:
     """See ``Panel.hover_title``; for renderers that show the values of one time step."""
 
 
+def _mid_hour(values: _Table) -> _Table:
+    """Move values that cover the hour ending at their time stamp to the middle of that hour."""
+    return values.set_axis(values.index - HOUR / 2)
+
+
 def _spreads(
     variable: str,
     transform: Callable[[pd.DataFrame, RenderOptions], pd.DataFrame] | None = None,
+    preceding_hour: bool = False,
 ) -> Build:
     def build(ensemble: Ensemble, options: RenderOptions) -> list[Layer]:
         layers: list[Layer] = []
@@ -167,8 +177,10 @@ def _spreads(
             if transform is not None:
                 members = transform(members, options)
             q = quantiles(members, (0.5, *(level for band in BANDS for level in band)))
+            if preceding_hour:
+                q = _mid_hour(q)
             bands = tuple(Band((lo, hi), q[lo], q[hi]) for lo, hi in BANDS)
-            layers.append(Spread(model, q[0.5], bands))
+            layers.append(Spread(model, q[0.5], bands, mid_hour=preceding_hour))
         return layers
 
     return build
@@ -183,8 +195,7 @@ def _probability(variable: str, threshold: float) -> Build:
         layers: list[Layer] = []
         for model in ensemble.models_for(variable):
             percent = exceedance_probability(ensemble.members(variable, model), threshold) * 100
-            # A value stamped t is for the hour ending at t.
-            layers.append(Dots(model, percent.set_axis(percent.index - HOUR / 2)))
+            layers.append(Dots(model, _mid_hour(percent)))
         return layers
 
     return build
@@ -220,7 +231,10 @@ PANELS: dict[str, Panel] = {
         "Wind speed 10 m ({unit})", ("wind_speed_10m",), _spreads("wind_speed_10m"), floor_zero=True
     ),
     "wind_gusts": Panel(
-        "Wind gusts 10 m ({unit})", ("wind_gusts_10m",), _spreads("wind_gusts_10m"), floor_zero=True
+        "Wind gusts 10 m ({unit})",
+        ("wind_gusts_10m",),
+        _spreads("wind_gusts_10m", preceding_hour=True),
+        floor_zero=True,
     ),
     "snowfall_accumulated": Panel(
         "Accumulated snowfall{since} ({unit})",
@@ -308,7 +322,8 @@ def image_footer(ensemble: Ensemble) -> list[str]:
 def reading_guide(ensemble: Ensemble) -> str:
     outer, inner = BANDS
     return (
-        f"Lines: ensemble median · shading: {band_label(inner)} (darker) and "
+        f"Lines: ensemble median · dots: values for the hour around them · "
+        f"shading: {band_label(inner)} (darker) and "
         f"{band_label(outer)} of members · (n) = members · grey: night · "
         f"grid point {format_coords(ensemble.latitude, ensemble.longitude)}, "
         f"{ensemble.elevation:.0f} m · times {ensemble.timezone}"

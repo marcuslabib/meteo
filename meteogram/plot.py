@@ -89,7 +89,9 @@ def render(
             ax.axvline(now, color=INK, lw=1, ls=(0, (2, 2)), zorder=4)
 
     _format_time_axis(axes[-1], ensemble.time, tz)
-    dots = any(isinstance(layer, Dots) for panel in panels for layer in panel.layers)
+    dots = any(
+        isinstance(layer, Dots) or layer.mid_hour for panel in panels for layer in panel.layers
+    )
     _legend(fig, ensemble, styles, top=1 - TITLE_INCHES / fig_height, dots=dots)
     fig.text(
         0.01,
@@ -133,7 +135,8 @@ def _draw_lines(ax: Axes, panel: PanelData, styles: dict[str, ModelStyle]) -> No
                 ax.fill_between(
                     band.low.index, band.low, band.high, color=style.color, alpha=alpha, lw=0
                 )
-            ax.plot(layer.median.index, layer.median, color=style.color, ls=style.linestyle)
+            median = {"ls": "none", **_dots(style)} if layer.mid_hour else {"ls": style.linestyle}
+            ax.plot(layer.median.index, layer.median, color=style.color, **median)
         elif isinstance(layer, Dots):
             ax.plot(layer.values.index, layer.values, color=style.color, ls="none", **_dots(style))
     for line in ax.get_lines():

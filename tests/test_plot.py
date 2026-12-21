@@ -85,6 +85,16 @@ def test_precipitation_probability_draws_dots_and_the_legend_shows_each_models_m
     assert [line.get_marker() for line in fig.legends[0].findobj(Line2D)] == markers
 
 
+def test_wind_gusts_draw_the_median_as_dots_over_the_bands(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["wind_gusts"], now=BEFORE_SAMPLE)
+    (gusts,) = fig.axes
+    markers = [style.marker for style in assign_styles(sample.models).values()]
+    assert [line.get_marker() for line in gusts.get_lines()] == markers
+    assert all(line.get_linestyle() == "None" for line in gusts.get_lines())
+    assert len(gusts.collections) == len(BANDS) * len(sample.models)
+    assert [line.get_marker() for line in fig.legends[0].findobj(Line2D)] == markers
+
+
 def test_legend_has_no_markers_without_a_panel_of_dots(sample, tmp_path):
     fig = render(sample, tmp_path / "m.png", ["temperature"], now=BEFORE_SAMPLE)
     assert {line.get_marker() for line in fig.legends[0].findobj(Line2D)} == {"None"}

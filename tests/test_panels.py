@@ -62,6 +62,21 @@ def test_precipitation_probability_is_a_dot_per_hour_at_mid_hour_in_percent(samp
         np.testing.assert_array_equal(layer.values, hour_ending_at_stamp * 100)
 
 
+def test_wind_gusts_are_a_spread_at_mid_hour_and_no_other_spread_is(sample):
+    for key in PANELS:
+        panel = build_panel(key, sample, RenderOptions())
+        spreads = [layer for layer in panel.layers if isinstance(layer, Spread)]
+        assert {layer.mid_hour for layer in spreads} <= {key == "wind_gusts"}
+    for layer in build_panel("wind_gusts", sample, RenderOptions()).layers:
+        mid_hours = list(sample.time - pd.Timedelta(minutes=30))
+        assert list(layer.median.index) == mid_hours
+        assert all(
+            list(band.low.index) == list(band.high.index) == mid_hours for band in layer.bands
+        )
+        hourly_maximum = sample.members("wind_gusts_10m", layer.model).median(axis=1)
+        np.testing.assert_allclose(layer.median, hourly_maximum)
+
+
 def test_only_accumulation_panels_head_the_values_of_a_time_step_with_accumulated_until(sample):
     for key in PANELS:
         expected = "Accumulated until {time}" if "accumulated" in key else None
@@ -110,6 +125,7 @@ def test_licence_texts_add_share_alike_only_for_met_office_data():
 def test_footer_credits_open_meteo_and_the_upstream_providers_of_the_shown_models(sample):
     legend, credit = footer(sample).split("\n")
     assert "grid point" in legend
+    assert "dots: values for the hour around them" in legend
     assert credit.startswith("Weather data by Open-Meteo.com (CC BY 4.0), based on data from")
     assert "based on data from Deutscher Wetterdienst, ECMWF, NOAA NCEP;" in credit
     assert "Met Office" not in credit
