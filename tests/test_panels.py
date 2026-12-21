@@ -1,4 +1,5 @@
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import numpy as np
@@ -17,6 +18,7 @@ from meteogram.panels import (
     Spread,
     attribution,
     build_panel,
+    consensus_label,
     footer,
     legend_label,
     licence_texts,
@@ -77,6 +79,33 @@ def test_wind_gusts_are_a_spread_at_mid_hour_and_no_other_spread_is(sample):
         np.testing.assert_allclose(layer.median, hourly_maximum)
 
 
+def test_consensus_is_the_statistic_over_all_members_of_all_models_at_mid_hour(sample):
+    mid_hours = list(sample.time - pd.Timedelta(minutes=30))
+    rain = sample.data["precipitation"]
+    probability = build_panel("precipitation_probability", sample, RenderOptions()).consensus
+    assert list(probability.index) == mid_hours
+    np.testing.assert_allclose(
+        probability, (rain >= 0.1).sum(axis=1) / rain.notna().sum(axis=1) * 100
+    )
+    gusts = build_panel("wind_gusts", sample, RenderOptions()).consensus
+    assert list(gusts.index) == mid_hours
+    np.testing.assert_allclose(gusts, sample.data["wind_gusts_10m"].median(axis=1))
+    assert consensus_label(sample) == "All members (16)"
+
+
+def test_consensus_only_for_probability_and_gusts_and_only_with_several_models(sample):
+    with_consensus = {"precipitation_probability", "wind_gusts"}
+    for key in PANELS:
+        consensus = build_panel(key, sample, RenderOptions()).consensus
+        assert (consensus is not None) == (key in with_consensus)
+    one_model = {variable: frame[["ncep_gefs_seamless"]] for variable, frame in sample.data.items()}
+    alone = replace(sample, data=one_model)
+    assert alone.models == ["ncep_gefs_seamless"]
+    for key in with_consensus:
+        assert build_panel(key, alone, RenderOptions()).consensus is None
+    assert "grey steps" not in footer(alone)
+
+
 def test_only_accumulation_panels_head_the_values_of_a_time_step_with_accumulated_until(sample):
     for key in PANELS:
         expected = "Accumulated until {time}" if "accumulated" in key else None
@@ -126,6 +155,7 @@ def test_footer_credits_open_meteo_and_the_upstream_providers_of_the_shown_model
     legend, credit = footer(sample).split("\n")
     assert "grid point" in legend
     assert "dots: values for the hour around them" in legend
+    assert "grey steps: all members of all models together" in legend
     assert credit.startswith("Weather data by Open-Meteo.com (CC BY 4.0), based on data from")
     assert "based on data from Deutscher Wetterdienst, ECMWF, NOAA NCEP;" in credit
     assert "Met Office" not in credit

@@ -25,13 +25,14 @@ from meteogram.panels import (
     Spread,
     band_label,
     build_panel,
+    consensus_label,
     footer,
     heading,
     legend_label,
     shows_ecmwf,
 )
 from meteogram.solar import night_intervals
-from meteogram.theme import AXIS, BAND_ALPHAS, GRID, INK, INK_SECONDARY, NIGHT
+from meteogram.theme import AXIS, BAND_ALPHAS, CONSENSUS, GRID, INK, INK_SECONDARY, NIGHT
 
 FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif"
 PANEL_PX = 210
@@ -40,6 +41,7 @@ LEGEND_ROW_PX = 30
 LEGEND_COLUMNS = 2
 FOOTER_PX = 80
 DOT_PX = 6
+CONSENSUS_GROUP = "all members"
 HOVER_TIME = "%a %d.%m. %H:%M"
 LINKS = {
     "Open-Meteo.com": "https://open-meteo.com/",
@@ -93,6 +95,7 @@ def render_html(
     in_legend: set[str] = set()
     for row, panel in enumerate(panels, start=1):
         axis = "" if row == 1 else str(row)
+        _add_consensus(fig, row, panel, ensemble, in_legend)
         for layer in panel.layers:
             _add_layer(fig, row, layer, panel, ensemble, styles[layer.model], in_legend)
         _scale_y(fig, row, panel)
@@ -125,7 +128,7 @@ def render_html(
                     line={"color": color, "width": 1, "dash": dash},
                 )
 
-    legend_rows = -(-len(styles) // LEGEND_COLUMNS)
+    legend_rows = -(-len(in_legend) // LEGEND_COLUMNS)
     top = TITLE_PX + LEGEND_ROW_PX * legend_rows + 40
     height = top + FOOTER_PX + int(PANEL_PX * sum(heights))
     fig.update_layout(
@@ -224,6 +227,37 @@ def _page(title: str, chart: str, notes: str) -> str:
 def _wall(times: pd.DatetimeIndex | pd.Timestamp) -> pd.DatetimeIndex | pd.Timestamp:
     """Local wall-clock time without zone: plotly.js has no time zone support."""
     return times.tz_localize(None)
+
+
+def _add_consensus(
+    fig: go.Figure, row: int, panel: PanelData, ensemble: Ensemble, in_legend: set[str]
+) -> None:
+    if panel.consensus is None:
+        return
+    values = panel.consensus.dropna()
+    hours = _hours(values.index)
+    decimals = 0 if any(isinstance(layer, Dots) for layer in panel.layers) else 1
+    fig.add_trace(
+        go.Scatter(
+            # An hvh step changes half-way between two points, which is where the hour of a
+            # mid-hour value ends; the last hour needs a point at its end for its second half.
+            x=_wall(values.index.insert(len(values), values.index[-1] + HOUR / 2)),
+            y=[*values, values.iloc[-1]],
+            text=[*hours, hours[-1]],
+            mode="lines",
+            line={"color": CONSENSUS, "width": 2, "shape": "hvh"},
+            hovertemplate=(
+                f"All members: %{{y:.{decimals}f}} {panel.unit} (%{{text}})<extra></extra>"
+            ),
+            name=consensus_label(ensemble),
+            legendgroup=CONSENSUS_GROUP,
+            legendrank=1001,
+            showlegend=CONSENSUS_GROUP not in in_legend,
+        ),
+        row=row,
+        col=1,
+    )
+    in_legend.add(CONSENSUS_GROUP)
 
 
 def _add_layer(

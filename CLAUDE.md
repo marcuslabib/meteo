@@ -49,7 +49,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   variant.
 - `meteogram/panels.py`: `PANELS` registry. Each panel builds renderer-neutral layers
   (`Spread` = median + one band per `BANDS` range, `Dots` = one value per hour) plus
-  title, unit and y-axis hints as `PanelData`; also legend, heading and footer texts.
+  title, unit, y-axis hints and the all-members consensus as `PanelData`; also legend,
+  heading and footer texts.
 - `meteogram/plot.py`: PNG/SVG/PDF renderer (matplotlib). `meteogram/html.py`: interactive
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
@@ -113,6 +114,13 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   median dots over the bands). Accumulations are sums up to the stamp, and the HTML hover
   says "Accumulated until …" (`hover_title`). A new panel for a preceding-hour variable
   follows the same rule.
+- Consensus (owner's decision, 2026-12): the probability and gust panels also draw a grey
+  step over each hour, computed over the members of all models together (`Panel.consensus`,
+  `PanelData.consensus`). Every member weighs the same on purpose, so ECMWF's 51 members
+  count for more than ICON-D2's 20; it is a pooled raw ensemble, not a calibrated blend.
+  The pool shrinks where a model's horizon ends, and requesting the same model twice
+  (ICON-D2 native and regridded, as in `tests/data/`) counts it twice. Not drawn for a
+  single model.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
   config expires instead of breaking later site builds. Unparseable values are errors, and

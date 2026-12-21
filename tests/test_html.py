@@ -8,18 +8,20 @@ from meteogram.html import (
     render_html,
 )
 from meteogram.panels import BANDS, DEFAULT_PANELS, OKTA_AXIS, RenderOptions
+from meteogram.theme import CONSENSUS
 
 BEFORE_SAMPLE = datetime(2026, 12, 1, tzinfo=UTC)
 
 
-def test_writes_page_with_one_legend_entry_per_model(sample, tmp_path):
+def test_writes_page_with_a_legend_entry_per_model_and_one_for_all_members(sample, tmp_path):
     path = tmp_path / "m.html"
     fig = render_html(sample, path, now=BEFORE_SAMPLE)
     html = path.read_text()
     assert "cdn.plot.ly" in html
     assert "Open-Meteo.com" in html
     legend = [trace.name for trace in fig.data if trace.showlegend]
-    assert len(legend) == len(sample.models)
+    assert len(legend) == len(sample.models) + 1
+    assert legend.count("All members (16)") == 1
     assert len(fig.layout.annotations) >= len(DEFAULT_PANELS)
 
 
@@ -37,18 +39,35 @@ def test_cloud_cover_is_bands_and_median_per_model_on_an_okta_axis(sample, tmp_p
 
 def test_precipitation_probability_is_dots_at_mid_hour_that_name_their_hour(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["precipitation_probability"], now=BEFORE_SAMPLE)
-    assert [trace.mode for trace in fig.data] == ["markers"] * len(sample.models)
-    first = fig.data[0]
+    _consensus, *dots = fig.data
+    assert [trace.mode for trace in dots] == ["markers"] * len(sample.models)
+    first = dots[0]
     assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
     assert first.text[1] == "00:00–01:00"
     assert "(%{text})" in first.hovertemplate
-    assert {trace.marker.symbol for trace in fig.data} == {"circle", "square"}
+    assert {trace.marker.symbol for trace in dots} == {"circle", "square"}
+
+
+def test_consensus_is_a_grey_step_that_changes_between_the_mid_hours(sample, tmp_path):
+    fig = render_html(
+        sample, tmp_path / "m.html", ["precipitation_probability", "wind_gusts"], now=BEFORE_SAMPLE
+    )
+    probability, gusts = [trace for trace in fig.data if trace.legendgroup == "all members"]
+    assert (probability.showlegend, gusts.showlegend) == (True, False)
+    assert probability.line.shape == "hvh"
+    assert probability.line.color == CONSENSUS
+    assert str(probability.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
+    assert str(probability.x[-1]).replace("T", " ").startswith("2026-12-13 23:00")
+    assert probability.y[-1] == probability.y[-2]
+    assert probability.text[1] == "00:00–01:00"
+    assert "All members: %{y:.0f} %" in probability.hovertemplate
+    assert "All members: %{y:.1f} km/h" in gusts.hovertemplate
 
 
 def test_wind_gusts_are_median_dots_at_mid_hour_that_name_their_hour(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["wind_gusts"], now=BEFORE_SAMPLE)
-    medians = [trace for trace in fig.data if trace.showlegend]
-    assert [trace.mode for trace in medians] == ["markers"] * len(sample.models)
+    medians = [trace for trace in fig.data if trace.mode == "markers"]
+    assert len(medians) == len(sample.models)
     bands = [trace for trace in fig.data if not trace.showlegend]
     first, band = medians[0], bands[0]
     assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")

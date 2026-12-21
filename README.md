@@ -8,7 +8,10 @@ Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5�
 member ranges (darker and lighter shading), hourly and in local time, with night shaded
 grey. Values that cover an hour instead of a moment are dots at the middle of that hour:
 the precipitation probability (one dot per model, no ranges) and the wind gusts (the
-hour's maximum; median dots over the ranges). Accumulated values are sums up to their time:
+hour's maximum; median dots over the ranges). With several models, these two panels also
+get a grey step line computed over the members of all models together, each member
+weighing the same, so a model with more members counts for more. Accumulated values are
+sums up to their time:
 
 - 2 m temperature
 - probability of precipitation ≥ 0.1 mm/h

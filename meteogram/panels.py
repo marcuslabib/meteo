@@ -143,6 +143,9 @@ class Panel:
     unit: str | None = None
     hover_title: str | None = None
     """Heading over the values of one time step, with ``{time}``. None: the time alone."""
+    consensus: Callable[[pd.DataFrame], pd.Series] | None = None
+    """Statistic of the first variable over the members of all models together, for a panel
+    whose values cover the hour ending at their time stamp."""
 
 
 @dataclass(frozen=True)
@@ -158,6 +161,10 @@ class PanelData:
     reference: pd.Timestamp | None = None
     hover_title: str | None = None
     """See ``Panel.hover_title``; for renderers that show the values of one time step."""
+    consensus: pd.Series | None = None
+    """One value per hour over the members of all models, each member weighing the same, so
+    a model with more members counts for more. Indexed by the middle of the hour and drawn
+    as a grey step over that hour. None for a single model."""
 
 
 def _mid_hour(values: _Table) -> _Table:
@@ -190,15 +197,22 @@ def _accumulated(variable: str) -> Build:
     return _spreads(variable, lambda members, options: accumulate(members, options.precip_from))
 
 
-def _probability(variable: str, threshold: float) -> Build:
+def _dots(variable: str, statistic: Callable[[pd.DataFrame], pd.Series]) -> Build:
     def build(ensemble: Ensemble, options: RenderOptions) -> list[Layer]:
-        layers: list[Layer] = []
-        for model in ensemble.models_for(variable):
-            percent = exceedance_probability(ensemble.members(variable, model), threshold) * 100
-            layers.append(Dots(model, _mid_hour(percent)))
-        return layers
+        return [
+            Dots(model, _mid_hour(statistic(ensemble.members(variable, model))))
+            for model in ensemble.models_for(variable)
+        ]
 
     return build
+
+
+def _precipitation_probability(members: pd.DataFrame) -> pd.Series:
+    return exceedance_probability(members, PRECIP_THRESHOLD_MM) * 100
+
+
+def _median(members: pd.DataFrame) -> pd.Series:
+    return quantiles(members, (0.5,))[0.5]
 
 
 PANELS: dict[str, Panel] = {
@@ -208,9 +222,10 @@ PANELS: dict[str, Panel] = {
     "precipitation_probability": Panel(
         f"Probability of precipitation ≥ {PRECIP_THRESHOLD_MM} mm/h (%)",
         ("precipitation",),
-        _probability("precipitation", PRECIP_THRESHOLD_MM),
+        _dots("precipitation", _precipitation_probability),
         y_axis=PERCENT_AXIS,
         unit="%",
+        consensus=_precipitation_probability,
     ),
     "precipitation_accumulated": Panel(
         "Accumulated precipitation{since} ({unit})",
@@ -235,6 +250,7 @@ PANELS: dict[str, Panel] = {
         ("wind_gusts_10m",),
         _spreads("wind_gusts_10m", preceding_hour=True),
         floor_zero=True,
+        consensus=_median,
     ),
     "snowfall_accumulated": Panel(
         "Accumulated snowfall{since} ({unit})",
@@ -275,6 +291,10 @@ def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelDa
     unit = panel.unit or ensemble.units.get(panel.variables[0], "")
     reference = options.precip_from if panel.uses_precip_from else None
     since = f" since {reference:%a %d.%m. %H:%M}" if reference is not None else ""
+    variable = panel.variables[0]
+    consensus = None
+    if panel.consensus is not None and len(ensemble.models_for(variable)) > 1:
+        consensus = _mid_hour(panel.consensus(ensemble.data[variable]))
     return PanelData(
         title=panel.title.format(unit=unit, since=since),
         unit=unit,
@@ -285,6 +305,7 @@ def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelDa
         y_top=_zoom_top(layers, reference) if reference is not None else None,
         reference=reference,
         hover_title=panel.hover_title,
+        consensus=consensus,
     )
 
 
@@ -305,6 +326,10 @@ def legend_label(ensemble: Ensemble, model: str, style: ModelStyle) -> str:
     return f"{label} · run {run:%d.%m. %H}Z" if run is not None else label
 
 
+def consensus_label(ensemble: Ensemble) -> str:
+    return f"All members ({sum(ensemble.member_count(model) for model in ensemble.models)})"
+
+
 def heading(title: str, now: datetime) -> str:
     return f"{title} · generated {now:%a %d.%m.%Y %H:%M %Z}"
 
@@ -321,8 +346,9 @@ def image_footer(ensemble: Ensemble) -> list[str]:
 
 def reading_guide(ensemble: Ensemble) -> str:
     outer, inner = BANDS
+    steps = "grey steps: all members of all models together · " if len(ensemble.models) > 1 else ""
     return (
-        f"Lines: ensemble median · dots: values for the hour around them · "
+        f"Lines: ensemble median · dots: values for the hour around them · {steps}"
         f"shading: {band_label(inner)} (darker) and "
         f"{band_label(outer)} of members · (n) = members · grey: night · "
         f"grid point {format_coords(ensemble.latitude, ensemble.longitude)}, "
