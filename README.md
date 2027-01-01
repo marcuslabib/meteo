@@ -89,7 +89,7 @@ calls per location, and the charts are CC BY-SA 4.0 because they include Met Off
   `docker compose up -d`. The charts are on http://localhost:8000.
 - **From a clone:** `docker compose up --build -d` builds the image from the source and
   uses `./site.toml` (see [`compose.yaml`](compose.yaml)). It sets `QUIT_AFTER_SECONDS`
-  to 12 hours. A rebuild reuses the layer with the dependencies as long as
+  to 24 hours. A rebuild reuses the layer with the dependencies as long as
   `pyproject.toml` is unchanged; `docker compose build --pull --no-cache` updates them
   and the base image.
 - **Plain Docker:**

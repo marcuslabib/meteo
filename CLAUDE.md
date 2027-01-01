@@ -25,7 +25,7 @@ display options will follow.
   at container start, from `$SITE_TOML` if set, else `/app/site.toml`, then serves it
   with nginx (`docker/nginx.conf`: gzip and brotli; Debian 13 has no nginx zstd module),
   also when some locations failed; a restart refreshes it. With `QUIT_AFTER_SECONDS` set
-  (12 hours in `compose.yaml`, unset in `compose.ghcr.yaml`; owner's decision, 2027-01),
+  (24 hours in `compose.yaml`, unset in `compose.ghcr.yaml`; owner's decision, 2027-01),
   a timer in `start.sh` sends nginx SIGQUIT after that time and the restart policy starts
   the container again; nginx must stay the main process, so no wrapper such as `timeout`.
   The `Dockerfile` installs only the dependencies, read from `pyproject.toml`, before it

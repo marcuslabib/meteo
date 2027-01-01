@@ -23,7 +23,7 @@ RUN python -c "import tomllib; \
     && rm /tmp/requirements.txt \
     && useradd meteogram
 COPY meteogram meteogram
-COPY LICENSE NOTICE.md site.toml docker/nginx.conf docker/start.sh ./
+COPY README.md LICENSE NOTICE.md site.toml docker/nginx.conf docker/start.sh ./
 
 USER meteogram
 STOPSIGNAL SIGQUIT

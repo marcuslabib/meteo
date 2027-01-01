@@ -2,7 +2,7 @@
 # http://localhost:8000:
 #   docker compose up --build -d
 # For a new forecast, or after editing site.toml: docker compose restart
-# The container also quits by itself after QUIT_AFTER_SECONDS (12 hours), and the restart
+# The container also quits by itself after QUIT_AFTER_SECONDS (24 hours), and the restart
 # policy then starts it again with a new forecast. Remove the variable for no limit.
 services:
   meteogram:
@@ -12,7 +12,7 @@ services:
     volumes:
       - ./site.toml:/app/site.toml:ro
     environment:
-      QUIT_AFTER_SECONDS: 43200
+      QUIT_AFTER_SECONDS: 86400
     restart: unless-stopped
     read_only: true
     tmpfs:
