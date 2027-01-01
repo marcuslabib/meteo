@@ -100,11 +100,20 @@ def stamp(when: datetime, pattern: str = HOUR_STAMP) -> str:
 def parse_time(value: str | datetime, now: pd.Timestamp | None = None) -> pd.Timestamp:
     """A date and time, as UTC; without a UTC offset it is read as UTC.
 
-    ``now`` is the start of the current hour. Raises ValueError if ``value`` is neither.
+    ``now`` is the start of the current hour. Any other text must be in ISO 8601 form
+    (``2027-01-02T09:00Z``), so that no date is ever read month first, as pandas reads
+    ``02.01.2027``. Raises ValueError if ``value`` is neither.
     """
     if _is_now(value):
         now = now if now is not None else pd.Timestamp.now(tz="UTC")
         return now.tz_convert("UTC").floor("h")
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.strip())
+        except ValueError:
+            raise ValueError(
+                f"not a date and time in ISO form, such as 2027-01-02T09:00Z: {value!r}"
+            ) from None
     when = pd.Timestamp(value)
     if pd.isna(when):
         raise ValueError(f"not a date and time: {value!r}")

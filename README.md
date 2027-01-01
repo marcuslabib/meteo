@@ -66,7 +66,7 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | `--models a,b,…` | Open-Meteo ensemble model names |
 | `--days N` | length in days, counted from the last solar midnight at the location |
 | `--panels …` | subset and order of panels (default: all): `temperature`, `precipitation_probability` (≥ 0.1 mm/h), `precipitation_probability_05mm` (≥ 0.5 mm/h), `precipitation_accumulated`, `snowfall_accumulated`, `cloud_cover`, `wind_speed`, `wind_gusts`, `pressure` |
-| `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on. TIME must be a full hour in UTC (`2026-12-12 12:00`, the same as `2026-12-12T12:00Z`; a time with another offset, such as `2026-12-12T13:00+01:00`, is converted), or `now` for the start of the current hour. The sum is 0 at TIME; one hour later it is that hour's precipitation. The axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
+| `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on. TIME must be a full hour in UTC, written in ISO 8601 form, year first (`2026-12-12T12:00Z`, the same as `2026-12-12 12:00`; a time with another offset, such as `2026-12-12T13:00+01:00`, is converted), or `now` for the start of the current hour. Any other form, such as `12.12.2026 12:00`, is an error, so that no date is read month first. The sum is 0 at TIME; one hour later it is that hour's precipitation. The axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |
 | `--csv FILE` | also write per-model quantiles (q05…q95) per variable and hour (`time` is UTC, as `2026-12-12T12:00Z`); prints the credit and licence to pass on with the file |
@@ -85,8 +85,8 @@ Pages. If any location fails, nothing is published and the previous version stay
 To add a place, append a `[[location]]` with `lat`, `lon` and optionally `name` to
 `site.toml`. `[defaults]` sets `days`, `models`, `panels` and `precip_from` for all
 locations; a location can override any of them. `precip_from` works like `--precip-from`:
-it must be a full hour in UTC (otherwise the location fails), and once the date drops out
-of the forecast, the charts accumulate from the start again.
+it must be a full hour in UTC in ISO 8601 form (otherwise the location fails), and once
+the date drops out of the forecast, the charts accumulate from the start again.
 `site.toml` is public, so use towns rather than home addresses.
 
 ## Docker

@@ -127,6 +127,14 @@ def test_precip_from_that_is_no_full_utc_hour_is_a_usage_error(sample_path, valu
     assert exc.value.code == 2
 
 
+@pytest.mark.parametrize("value", ["12.12.2026 12:00", "12/12/2026 12:00", "11.12.2026 12:00"])
+def test_precip_from_that_is_not_in_iso_form_is_a_usage_error(sample_path, capsys, value):
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(sample_path), "--precip-from", value])
+    assert exc.value.code == 2
+    assert "--precip-from: not a date and time in ISO form" in capsys.readouterr().err
+
+
 def test_svg_output_follows_the_file_extension(sample_path, tmp_path):
     out = tmp_path / "m.svg"
     assert main(["--input", str(sample_path), "-o", str(out)]) == 0
