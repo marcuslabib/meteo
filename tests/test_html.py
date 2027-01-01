@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+import pandas as pd
+
 from meteogram.favicon import FILE_LINKS, INLINE_LINK
 from meteogram.html import (
     DISCLAIMER_HTML,
@@ -83,6 +85,33 @@ def test_other_spreads_stay_lines_at_their_time_stamp(sample, tmp_path):
     assert [trace.mode for trace in medians] == ["lines"] * len(sample.models)
     assert "%{text}" not in medians[0].hovertemplate
     assert str(medians[0].x[1]).replace("T", " ").startswith("2026-12-11 01:00")
+
+
+def test_hover_lists_a_value_only_within_half_an_hour_of_it(sample, tmp_path):
+    fig = render_html(
+        sample, tmp_path / "m.html", ["temperature", "precipitation_probability"], now=BEFORE_SAMPLE
+    )
+    hovered = [trace for trace in fig.data if trace.showlegend or trace.mode == "markers"]
+    models = [trace for trace in hovered if trace.legendgroup != "all members"]
+    assert len(models) == 2 * len(sample.models)
+    for trace in models:
+        assert trace.xperiod == 3_600_000
+        assert trace.xperiodalignment == "middle"
+        assert trace.xperiod0 == pd.Timestamp(trace.x[0]) - pd.Timedelta(minutes=30)
+    ends = {trace.legendgroup: pd.Timestamp(trace.x[-1]) for trace in models[:4]}
+    assert ends["dwd_icon_d2_eps_native"] < ends["ecmwf_ifs_europe_ensemble"]
+
+
+def test_a_model_without_values_gets_no_hover_period(sample, tmp_path):
+    sample.data["wind_gusts_10m"].loc[:, "ncep_gefs_seamless"] = float("nan")
+    fig = render_html(sample, tmp_path / "m.html", ["wind_gusts"], now=BEFORE_SAMPLE)
+    (empty,) = [
+        trace
+        for trace in fig.data
+        if trace.legendgroup == "ncep_gefs_seamless" and trace.mode == "markers"
+    ]
+    assert len(empty.x) == 0
+    assert empty.xperiod is None
 
 
 def test_accumulation_panels_head_the_hover_with_accumulated_until(sample, tmp_path):

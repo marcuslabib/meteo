@@ -18,7 +18,8 @@ sums up to their time:
   of its own, ≥ 0.5 mm/h (rain you would notice): the share of members with at least that
   much in the hour. Models with 3-hourly data (GEFS) come with each total spread evenly
   over its three hours, so they reach 0.5 mm/h only from 1.5 mm in 3 h on and miss
-  shorter showers
+  shorter showers. Other models get coarser further out (ICON-EU-EPS: 3-hourly after
+  48 h, 6-hourly after 72 h), which shows as runs of equal dots
 - accumulated precipitation and snowfall
 - cloud cover in oktas (eighths of the sky; Open-Meteo gives percent)
 - 10 m wind speed and gusts
@@ -27,6 +28,13 @@ sums up to their time:
 Colours mark the model family (DWD ICON, ECMWF, UKMO, …); line style and dot shape
 mark variants within a family. The legend shows each model's member count and, where
 Open-Meteo publishes it, the run the data comes from (e.g. `run 11.12. 06Z`).
+
+A model is drawn as far as its data goes, and the grey line then continues with the
+members that are left. ICON-D2-EPS (2 km) covers two days and ICON-EU-EPS (6.5 km) five:
+`--models dwd_icon_d2_eps_native,dwd_icon_eu_eps_native,…` shows both in ICON's colour,
+the first with a solid line and round dots, the second dashed with square dots.
+`icon_seamless_eps` is no substitute for the pair: it is ICON-EU-EPS followed by the
+global ICON-EPS, without ICON-D2.
 
 Output is a PNG (or SVG/PDF, by file extension) and optionally an interactive
 HTML page: hover for values, click legend entries to hide models, zoom with the mouse.

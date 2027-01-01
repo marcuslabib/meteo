@@ -21,6 +21,15 @@ def test_colour_by_family_and_line_style_and_marker_by_variant_within_family():
     assert styles["ncep_gefs_seamless"].color == PALETTE[2]
 
 
+def test_icon_eu_is_a_named_variant_beside_icon_d2():
+    styles = assign_styles(["dwd_icon_d2_eps_native", "dwd_icon_eu_eps_native"])
+    d2, eu = styles.values()
+    assert (d2.label, eu.label) == ("DWD ICON-D2-EPS native", "DWD ICON-EU-EPS native")
+    assert d2.color == eu.color == PALETTE[0]
+    assert (d2.dash, eu.dash) == ("solid", "dash")
+    assert (d2.symbol, eu.symbol) == ("circle", "square")
+
+
 def test_colour_follows_the_model_not_its_position():
     alone = assign_styles(["ukmo_global_ensemble_20km"])
     mixed = assign_styles(["ecmwf_ifs025_ensemble", "ukmo_global_ensemble_20km"])
