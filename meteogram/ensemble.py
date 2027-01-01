@@ -21,11 +21,11 @@ class Ensemble:
     latitude: float
     longitude: float
     elevation: float
-    timezone: str
     time: pd.DatetimeIndex
+    """Full hours in UTC."""
     units: dict[str, str]
     data: dict[str, pd.DataFrame]
-    """Per variable: index = local time, columns = MultiIndex (model, member)."""
+    """Per variable: index = ``time``, columns = MultiIndex (model, member)."""
     runs: dict[str, pd.Timestamp] = field(default_factory=dict)
     """Initialisation time (UTC) of the run per model, where known."""
 
@@ -56,21 +56,24 @@ class Ensemble:
         """Last time step not after ``when``; ValueError if ``when`` is outside the data."""
         if not self.time[0] <= when <= self.time[-1]:
             raise ValueError(
-                f"{when:%Y-%m-%d %H:%M %Z} is outside the forecast "
-                f"({self.time[0]:%Y-%m-%d %H:%M} – {self.time[-1]:%Y-%m-%d %H:%M %Z})"
+                f"{when.tz_convert('UTC'):%Y-%m-%d %H:%MZ} is outside the forecast "
+                f"({self.time[0]:%Y-%m-%d %H:%MZ} – {self.time[-1]:%Y-%m-%d %H:%MZ})"
             )
-        return self.time[self.time.searchsorted(when, side="right") - 1]
+        # The index counts seconds, and pandas refuses to look up a time it cannot hold.
+        return self.time[self.time.searchsorted(when.floor("s"), side="right") - 1]
 
 
 def parse(payload: dict[str, Any], variables: Sequence[str], models: Sequence[str]) -> Ensemble:
     hourly = payload["hourly"]
     units = payload.get("hourly_units", {})
-    timezone = payload.get("timezone", "UTC")
-
     raw_time = hourly["time"]
     if raw_time and isinstance(raw_time[0], str):
         raise ValueError("response has ISO times; request it with timeformat=unixtime")
-    time = pd.to_datetime(raw_time, unit="s", utc=True).tz_convert(timezone).rename("time")
+    time = pd.to_datetime(raw_time, unit="s", utc=True).rename("time")
+    if (time != time.floor("h")).any():
+        raise ValueError(
+            "time steps are not full UTC hours; fetch the data again (requested with timezone=GMT)"
+        )
 
     longest_first = sorted(variables, key=len, reverse=True)
     columns: dict[str, dict[tuple[str, int], np.ndarray]] = {v: {} for v in variables}
@@ -94,7 +97,6 @@ def parse(payload: dict[str, Any], variables: Sequence[str], models: Sequence[st
         latitude=payload["latitude"],
         longitude=payload["longitude"],
         elevation=payload.get("elevation", float("nan")),
-        timezone=timezone,
         time=time,
         units=variable_units,
         data=data,

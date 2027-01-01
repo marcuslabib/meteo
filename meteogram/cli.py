@@ -26,6 +26,7 @@ from meteogram.plot import render
 from meteogram.stats import summary_table
 
 DEFAULT_LOCATION = (50.93, 7.07)
+CSV_TIME = "%Y-%m-%dT%H:%MZ"
 
 
 def _csv(value: str) -> list[str]:
@@ -60,10 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     forecast.add_argument(
         "--precip-from",
         metavar="TIME",
-        help="accumulate precipitation and snowfall only from TIME on: a full hour such as "
-        "'2026-12-12 14:00' (local time of the location) or '2026-12-12T12:00Z', or 'now' for "
-        "the start of the current hour. The y-axis is zoomed to the 12 h after it. A TIME "
-        "outside the forecast is ignored",
+        help="accumulate precipitation and snowfall only from TIME on: a full hour in UTC "
+        "such as '2026-12-12 12:00' (with an offset, as in '2026-12-12T13:00+01:00', it is "
+        "converted), or 'now' for the start of the current hour. The y-axis is zoomed to the "
+        "12 h after it. A TIME outside the forecast is ignored",
     )
 
     io = parser.add_argument_group("input/output")
@@ -95,9 +96,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     lat, lon = DEFAULT_LOCATION if args.lat is None else (args.lat, args.lon)
 
     if args.input:
-        params, payload, runs = api.load_response(args.input)
-        lat, lon = params["latitude"], params["longitude"]
-        ensemble = parse(payload, _csv(params["hourly"]), _csv(params["models"]))
+        try:
+            params, payload, runs = api.load_response(args.input)
+            lat, lon = params["latitude"], params["longitude"]
+            ensemble = parse(payload, _csv(params["hourly"]), _csv(params["models"]))
+        except (OSError, ValueError) as exc:
+            parser.error(f"--input {args.input}: {exc}")
         ensemble.runs = runs
     else:
         session = api.make_session(cache_dir=None if args.no_cache else Path(".cache"))
@@ -139,7 +143,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"wrote {args.html}")
     if args.csv:
         args.csv.parent.mkdir(parents=True, exist_ok=True)
-        summary_table(ensemble).to_csv(args.csv, index=False)
+        summary_table(ensemble).to_csv(args.csv, index=False, date_format=CSV_TIME)
         print(f"wrote {args.csv}")
         print(
             f"  when sharing it, credit: {data_credit(ensemble.models)}; "

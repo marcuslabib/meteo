@@ -23,6 +23,10 @@ BANDS = ((0.05, 0.95), (0.1, 0.9))
 """Quantile ranges shaded around the median, outermost first."""
 HOUR = pd.Timedelta(hours=1)
 PRECIP_SCALE_HOURS = 12
+HOUR_STAMP = "%d.%m. %HZ"
+"""A full hour, as ``01.01. 06Z``. Every time shown is in UTC and says so with its Z."""
+MINUTE_STAMP = "%d.%m.%Y %H:%MZ"
+"""The moment a chart was made, with its year: ``01.01.2027 16:52Z``."""
 ACCUMULATED_UNTIL = "Accumulated until {time}"
 ZOOM_MIN_TOP = 0.1
 """Panel unit: 0.1 mm of rain, or 0.1 cm of snow (Open-Meteo: 7 cm snow = 10 mm water)."""
@@ -89,36 +93,40 @@ def _is_now(value: str | datetime) -> bool:
     return isinstance(value, str) and value.strip().lower() == "now"
 
 
-def parse_local_time(value: str | datetime, timezone: str) -> pd.Timestamp:
-    """``now`` or a date and time; without a UTC offset it is read as local time in ``timezone``.
+def stamp(when: datetime, pattern: str = HOUR_STAMP) -> str:
+    return pd.Timestamp(when).tz_convert("UTC").strftime(pattern)
 
-    Raises ValueError if ``value`` is not a date and time.
+
+def parse_time(value: str | datetime, now: pd.Timestamp | None = None) -> pd.Timestamp:
+    """A date and time, as UTC; without a UTC offset it is read as UTC.
+
+    ``now`` is the start of the current hour. Raises ValueError if ``value`` is neither.
     """
     if _is_now(value):
-        return pd.Timestamp.now(tz=timezone)
+        now = now if now is not None else pd.Timestamp.now(tz="UTC")
+        return now.tz_convert("UTC").floor("h")
     when = pd.Timestamp(value)
     if pd.isna(when):
         raise ValueError(f"not a date and time: {value!r}")
-    if when.tzinfo is None:
-        return when.tz_localize(timezone, ambiguous=True, nonexistent="shift_forward")
-    return when.tz_convert(timezone)
+    return when.tz_localize("UTC") if when.tzinfo is None else when.tz_convert("UTC")
 
 
-def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.Timestamp | None:
+def resolve_precip_from(
+    value: str | datetime | None, ensemble: Ensemble, now: pd.Timestamp | None = None
+) -> pd.Timestamp | None:
     """Time step to accumulate precipitation from; ``now`` is the start of the current hour.
 
     None, as if no reference were given, when ``value`` is None or lies outside the forecast,
     so a fixed date in a configuration expires instead of failing once the data moves past it.
 
-    Raises ValueError unless ``value`` is ``now`` or a full hour in the forecast's time zone,
-    also outside the forecast: the data is hourly sums, so a sum cannot start within an hour.
+    Raises ValueError unless ``value`` is ``now`` or a full hour in UTC, also outside the
+    forecast: the data is hourly sums, so a sum cannot start within an hour.
     """
     if value is None:
         return None
-    when = parse_local_time(value, ensemble.timezone)
-    within_an_hour = when.minute or when.second or when.microsecond or when.nanosecond
-    if within_an_hour and not _is_now(value):
-        raise ValueError(f"not a full hour in {ensemble.timezone}: {value!r}")
+    when = parse_time(value, now)
+    if when != when.floor("h"):
+        raise ValueError(f"not a full hour in UTC: {value!r}")
     if not ensemble.time[0] <= when <= ensemble.time[-1]:
         return None
     return ensemble.step_at_or_before(when)
@@ -294,7 +302,7 @@ def build_panel(key: str, ensemble: Ensemble, options: RenderOptions) -> PanelDa
     layers = panel.build(ensemble, options)
     unit = panel.unit or ensemble.units.get(panel.variables[0], "")
     reference = options.precip_from if panel.uses_precip_from else None
-    since = f" since {reference:%a %d.%m. %H:%M}" if reference is not None else ""
+    since = f" since {stamp(reference)}" if reference is not None else ""
     variable = panel.variables[0]
     consensus = None
     if panel.consensus is not None and len(ensemble.models_for(variable)) > 1:
@@ -327,7 +335,7 @@ def _zoom_top(layers: list[Layer], start: pd.Timestamp) -> float | None:
 def legend_label(ensemble: Ensemble, model: str, style: ModelStyle) -> str:
     label = f"{style.label} ({ensemble.member_count(model)})"
     run = ensemble.runs.get(model)
-    return f"{label} · run {run:%d.%m. %H}Z" if run is not None else label
+    return f"{label} · run {stamp(run)}" if run is not None else label
 
 
 def consensus_label(ensemble: Ensemble) -> str:
@@ -335,7 +343,7 @@ def consensus_label(ensemble: Ensemble) -> str:
 
 
 def heading(title: str, now: datetime) -> str:
-    return f"{title} · generated {now:%a %d.%m.%Y %H:%M %Z}"
+    return f"{title} · generated {stamp(now, MINUTE_STAMP)}"
 
 
 def footer(ensemble: Ensemble) -> str:
@@ -356,7 +364,7 @@ def reading_guide(ensemble: Ensemble) -> str:
         f"shading: {band_label(inner)} (darker) and "
         f"{band_label(outer)} of members · (n) = members · grey: night · "
         f"grid point {format_coords(ensemble.latitude, ensemble.longitude)}, "
-        f"{ensemble.elevation:.0f} m · times {ensemble.timezone}"
+        f"{ensemble.elevation:.0f} m · times in UTC (Z)"
     )
 
 

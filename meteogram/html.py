@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import html
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -20,6 +19,7 @@ from meteogram.panels import (
     DISCLAIMER,
     ECMWF_STATEMENT,
     HOUR,
+    HOUR_STAMP,
     Dots,
     PanelData,
     RenderOptions,
@@ -44,7 +44,11 @@ FOOTER_PX = 80
 DOT_PX = 6
 HOUR_MS = 3_600_000
 CONSENSUS_GROUP = "all members"
-HOVER_TIME = "%a %d.%m. %H:%M"
+HOVER_TIME = f"%a {HOUR_STAMP}"
+HOVER_DATE = "%a %d.%m."
+"""Heading over values that cover an hour: each of them names its hour itself."""
+TICK_DATE = "\n%a %d.%m."
+"""Second line of a tick label; plotly.js shows it where the date changes."""
 LINKS = {
     "Open-Meteo.com": "https://open-meteo.com/",
     "Met Office": "https://www.metoffice.gov.uk/",
@@ -80,8 +84,7 @@ def render_html(
     """
     options = options or RenderOptions()
     styles = assign_styles(ensemble.models)
-    tz = ZoneInfo(ensemble.timezone)
-    now = now or datetime.now(tz)
+    now = now or datetime.now(UTC)
     panels = [build_panel(key, ensemble, options) for key in panel_keys]
     nights = night_intervals(
         ensemble.time[0], ensemble.time[-1], ensemble.latitude, ensemble.longitude
@@ -106,6 +109,8 @@ def render_html(
         for layer in panel.layers:
             _add_layer(fig, row, layer, panel, ensemble, styles[layer.model], in_legend)
         _scale_y(fig, row, panel)
+        hover_time = HOVER_DATE if _has_mid_hour_values(panel) else HOVER_TIME
+        fig.update_xaxes(row=row, col=1, hoverformat=hover_time)
         if panel.hover_title is not None:
             hover_title = panel.hover_title.format(time=f"%{{x|{HOVER_TIME}}}")
             fig.update_xaxes(row=row, col=1, unifiedhovertitle={"text": hover_title})
@@ -172,8 +177,8 @@ def render_html(
         gridcolor=GRID,
         linecolor=AXIS,
         tickcolor=AXIS,
-        hoverformat=HOVER_TIME,
-        tickformat="%H:%M\n%a %d.%m.",
+        tickformat=f"%HZ{TICK_DATE}",
+        tickformatstops=[{"dtickrange": [None, HOUR_MS - 1], "value": f"%H:%MZ{TICK_DATE}"}],
         showspikes=True,
         spikemode="across",
         spikethickness=1,
@@ -234,8 +239,12 @@ def _page(title: str, chart: str, notes: str, icon_links: str) -> str:
 
 
 def _wall(times: pd.DatetimeIndex | pd.Timestamp) -> pd.DatetimeIndex | pd.Timestamp:
-    """Local wall-clock time without zone: plotly.js has no time zone support."""
-    return times.tz_localize(None)
+    """UTC without its zone: plotly.js has no time zone support."""
+    return times.tz_convert("UTC").tz_localize(None)
+
+
+def _has_mid_hour_values(panel: PanelData) -> bool:
+    return any(isinstance(layer, Dots) or layer.mid_hour for layer in panel.layers)
 
 
 def _add_consensus(
@@ -369,9 +378,9 @@ def _own_hour(x: pd.DatetimeIndex) -> dict[str, object]:
 
 
 def _hours(mid_hours: pd.DatetimeIndex) -> list[str]:
-    """The hour around each time, as ``05:00–06:00``."""
+    """The hour around each time, as ``05–06Z``."""
     spans = zip(mid_hours - HOUR / 2, mid_hours + HOUR / 2, strict=True)
-    return [f"{start:%H:%M}–{end:%H:%M}" for start, end in spans]
+    return [f"{start:%H}–{end:%H}Z" for start, end in spans]
 
 
 def _scale_y(fig: go.Figure, row: int, panel: PanelData) -> None:

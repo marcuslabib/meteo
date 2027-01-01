@@ -18,6 +18,7 @@ def test_plots_saved_response_with_all_panels_and_csv(sample_path, tmp_path, cap
     assert out.read_bytes()[:4] == PNG_MAGIC
     assert "<html" in html.read_text()
     table = pd.read_csv(csv)
+    assert table["time"][0] == "2026-12-10T23:00Z"
     assert set(table["model"]) == {
         "dwd_icon_d2_eps_native",
         "dwd_icon_d2_eps",
@@ -48,6 +49,31 @@ def test_each_panel_renders_alone(sample_path, tmp_path, panel):
     assert out.read_bytes()[:4] == PNG_MAGIC
 
 
+def test_a_saved_response_with_steps_within_utc_hours_is_a_usage_error(
+    sample_path, tmp_path, capsys
+):
+    saved = json.loads(sample_path.read_text())
+    hourly = saved["response"]["hourly"]
+    hourly["time"] = [seconds + 1800 for seconds in hourly["time"]]
+    half_hour_zone = tmp_path / "delhi.json"
+    half_hour_zone.write_text(json.dumps(saved))
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(half_hour_zone)])
+    assert exc.value.code == 2
+    assert "delhi.json: time steps are not full UTC hours" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", [None, "no json", "{}"])
+def test_an_input_file_that_cannot_be_read_is_a_usage_error(tmp_path, capsys, content):
+    path = tmp_path / "raw.json"
+    if content is not None:
+        path.write_text(content)
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(path)])
+    assert exc.value.code == 2
+    assert "--input" in capsys.readouterr().err
+
+
 def test_unknown_panel_is_a_usage_error(sample_path):
     with pytest.raises(SystemExit) as exc:
         main(["--input", str(sample_path), "--panels", "temperature,humidity"])
@@ -75,9 +101,9 @@ def test_latitude_without_longitude_is_a_usage_error():
 
 
 @pytest.mark.parametrize(
-    "value", ["2026-12-12T12:00Z", "2026-12-12 13:00", "2026-12-12T13:00+01:00"]
+    "value", ["2026-12-12T12:00Z", "2026-12-12 12:00", "2026-12-12T13:00+01:00"]
 )
-def test_precip_from_accepts_utc_local_and_offset_times(sample_path, tmp_path, value):
+def test_precip_from_accepts_utc_times_with_and_without_offset(sample_path, tmp_path, value):
     out = tmp_path / "m.png"
     args = ["--input", str(sample_path), "-o", str(out), "--precip-from", value]
     assert main(args) == 0
@@ -92,8 +118,10 @@ def test_precip_from_outside_the_forecast_is_ignored(sample_path, tmp_path, valu
     assert "outside the forecast" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("value", ["garbage", "2026-12-12 13:30", "2026-12-01 12:30"])
-def test_precip_from_that_is_no_full_hour_is_a_usage_error(sample_path, value):
+@pytest.mark.parametrize(
+    "value", ["garbage", "2026-12-12 13:30", "2026-12-01 12:30", "2026-12-12T18:00+05:30"]
+)
+def test_precip_from_that_is_no_full_utc_hour_is_a_usage_error(sample_path, value):
     with pytest.raises(SystemExit) as exc:
         main(["--input", str(sample_path), "--precip-from", value])
     assert exc.value.code == 2

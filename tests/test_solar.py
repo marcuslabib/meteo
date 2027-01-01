@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from meteogram.solar import HORIZON_DEG, night_intervals, solar_elevation
+from meteogram.solar import HORIZON_DEG, midnight_hour, night_intervals, solar_elevation
 
 REFERENCE = (50.93, 7.07)
 TROMSO = (69.65, 18.96)
@@ -9,6 +9,21 @@ TROMSO = (69.65, 18.96)
 
 def local(text: str, tz: str = "Europe/Berlin") -> pd.Timestamp:
     return pd.Timestamp(text, tz=tz)
+
+
+@pytest.mark.parametrize(
+    ("longitude", "hour"),
+    [(7.07, 0), (-7.4, 0), (8.0, 23), (77.2, 19), (-74.0, 5), (180.0, 12), (-180.0, 12)],
+)
+def test_midnight_hour_is_the_utc_hour_nearest_to_solar_midnight(longitude, hour):
+    assert midnight_hour(longitude) == hour
+
+
+def test_midnight_hour_lies_in_the_middle_of_the_night():
+    midnight = pd.Timestamp("2026-12-10", tz="UTC") + pd.Timedelta(hours=midnight_hour(77.2))
+    day = pd.Timedelta(hours=24)
+    ((sunset, sunrise),) = night_intervals(midnight - day / 2, midnight + day / 2, 28.6, 77.2)
+    assert abs((sunset + (sunrise - sunset) / 2) - midnight) <= pd.Timedelta(minutes=30)
 
 
 @pytest.mark.parametrize("when", ["2026-12-11 08:24", "2026-12-11 16:25"])

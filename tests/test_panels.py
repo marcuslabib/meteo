@@ -6,11 +6,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from meteogram import panels
 from meteogram.models import assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
     ECMWF_STATEMENT,
+    MINUTE_STAMP,
     OKTA_AXIS,
     PANELS,
     PERCENT_AXIS,
@@ -23,8 +23,9 @@ from meteogram.panels import (
     footer,
     legend_label,
     licence_texts,
-    parse_local_time,
+    parse_time,
     resolve_precip_from,
+    stamp,
 )
 from meteogram.stats import exceedance_probability
 
@@ -134,7 +135,7 @@ def test_precip_from_only_affects_accumulation_panels(sample):
     accumulated = build_panel("snowfall_accumulated", sample, options)
     assert accumulated.reference == sample.time[30]
     assert accumulated.y_top is not None
-    assert "since" in accumulated.title
+    assert accumulated.title == "Accumulated snowfall since 12.12. 05Z (cm)"
     gusts = build_panel("wind_gusts", sample, options)
     assert gusts.reference is None
     assert gusts.y_top is None
@@ -171,6 +172,7 @@ def test_licence_texts_add_share_alike_only_for_met_office_data():
 def test_footer_credits_open_meteo_and_the_upstream_providers_of_the_shown_models(sample):
     legend, credit = footer(sample).split("\n")
     assert "grid point" in legend
+    assert legend.endswith("times in UTC (Z)")
     assert "dots: values for the hour around them" in legend
     assert "grey steps: all members of all models together" in legend
     assert credit.startswith("Weather data by Open-Meteo.com (CC BY 4.0), based on data from")
@@ -179,41 +181,71 @@ def test_footer_credits_open_meteo_and_the_upstream_providers_of_the_shown_model
     assert credit.endswith("chart licensed CC BY 4.0")
 
 
-def test_parse_local_time_reads_times_without_offset_in_the_location_timezone():
-    expected = pd.Timestamp("2026-12-12 13:00", tz="Europe/Berlin")
-    assert parse_local_time("2026-12-12T12:00Z", "Europe/Berlin") == expected
-    assert parse_local_time("2026-12-12 13:00", "Europe/Berlin") == expected
-    assert parse_local_time(datetime(2026, 12, 12, 12, tzinfo=UTC), "Europe/Berlin") == expected
-    assert str(parse_local_time("now", "Europe/Berlin").tz) == "Europe/Berlin"
+def test_stamps_are_utc_with_a_z_and_minutes_only_where_asked_for():
+    in_berlin = pd.Timestamp("2026-12-12 13:05", tz="Europe/Berlin")
+    assert stamp(in_berlin) == "12.12. 12Z"
+    assert stamp(in_berlin, MINUTE_STAMP) == "12.12.2026 12:05Z"
+    assert stamp(datetime(2026, 12, 12, 12, tzinfo=UTC)) == "12.12. 12Z"
+
+
+def test_parse_time_reads_times_without_offset_as_utc():
+    expected = pd.Timestamp("2026-12-12 12:00", tz="UTC")
+    for value in (
+        "2026-12-12T12:00Z",
+        "2026-12-12 12:00",
+        "2026-12-12T13:00+01:00",
+        datetime(2026, 12, 12, 12, tzinfo=UTC),
+        datetime(2026, 12, 12, 12),
+    ):
+        when = parse_time(value)
+        assert when == expected
+        assert str(when.tz) == "UTC"
+    during_an_hour = pd.Timestamp("2026-12-12 13:40:31.123456", tz="Europe/Berlin")
+    assert parse_time("now", during_an_hour) == expected
+    assert str(parse_time("now").tz) == "UTC"
 
 
 @pytest.mark.parametrize("value", ["garbage", ""])
-def test_parse_local_time_rejects_non_times(value):
+def test_parse_time_rejects_non_times(value):
     with pytest.raises(ValueError):
-        parse_local_time(value, "UTC")
+        parse_time(value)
 
 
 def test_precip_reference_is_a_time_step_and_is_ignored_outside_the_forecast(sample):
     assert resolve_precip_from(None, sample) is None
     assert resolve_precip_from("2026-12-12T12:00Z", sample) == sample.time[37]
-    assert resolve_precip_from("2026-12-12 13:00", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-12 12:00", sample) == sample.time[37]
+    assert resolve_precip_from("2026-12-12T13:00+01:00", sample) == sample.time[37]
     assert resolve_precip_from("2026-12-01 12:00", sample) is None
     assert resolve_precip_from("2026-12-20 12:00", sample) is None
 
 
 @pytest.mark.parametrize(
-    "value", ["2026-12-12T12:30Z", "2026-12-12 13:00:01", "2026-12-01 12:30", "2026-12-20 12:30"]
+    "value",
+    [
+        "2026-12-12T12:30Z",
+        "2026-12-12 13:00:01",
+        "2026-12-12T18:00+05:30",
+        "2026-12-01 12:30",
+        "2026-12-20 12:30",
+    ],
 )
-def test_precip_reference_within_an_hour_is_an_error_also_outside_the_forecast(sample, value):
-    with pytest.raises(ValueError, match="not a full hour in Europe/Berlin"):
+def test_precip_reference_within_a_utc_hour_is_an_error_also_outside_the_forecast(sample, value):
+    with pytest.raises(ValueError, match="not a full hour in UTC"):
         resolve_precip_from(value, sample)
 
 
-def test_precip_reference_now_is_the_start_of_the_current_hour(sample, monkeypatch):
-    during_an_hour = pd.Timestamp("2026-12-12 13:40", tz="Europe/Berlin")
-    monkeypatch.setattr(panels, "parse_local_time", lambda value, timezone: during_an_hour)
-    assert resolve_precip_from("now", sample) == sample.time[37]
-    assert resolve_precip_from(" NOW ", sample) == sample.time[37]
+def test_precip_reference_now_is_the_start_of_the_current_hour(sample):
+    during_an_hour = pd.Timestamp("2026-12-12 13:40:31.123456", tz="Europe/Berlin")
+    assert resolve_precip_from("now", sample, during_an_hour) == sample.time[37]
+    assert resolve_precip_from(" NOW ", sample, during_an_hour) == sample.time[37]
+
+
+def test_precip_reference_now_reads_the_clock(sample):
+    current_hour = pd.Timestamp.now(tz="UTC").floor("h")
+    time = (sample.time - sample.time[37] + current_hour).as_unit(sample.time.unit)
+    step = resolve_precip_from("now", replace(sample, time=time))
+    assert current_hour <= step <= pd.Timestamp.now(tz="UTC")
 
 
 def test_accumulation_is_zero_at_the_reference_and_the_next_hours_precipitation_after_it(sample):

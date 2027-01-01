@@ -5,7 +5,7 @@ side by side. Data comes from the
 [Open-Meteo ensemble API](https://open-meteo.com/en/docs/ensemble-api).
 
 Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5–95 %
-member ranges (darker and lighter shading), hourly and in local time, with night shaded
+member ranges (darker and lighter shading), hourly, with the location's night shaded
 grey. Values that cover an hour instead of a moment are dots at the middle of that hour:
 the precipitation probabilities (one dot per model, no ranges) and the wind gusts (the
 hour's maximum; median dots over the ranges). With several models, these panels also
@@ -36,6 +36,15 @@ the first with a solid line and round dots, the second dashed with square dots.
 `icon_seamless_eps` is no substitute for the pair: it is ICON-EU-EPS followed by the
 global ICON-EPS, without ICON-D2.
 
+All times are UTC and end in Z, wherever the location is: the hours on the axis (`06Z`)
+and in the interactive page (`Fri 11.12. 06Z`, `05–06Z` for a value that covers an hour),
+the model runs and the start of the accumulation (`11.12. 06Z`), and the time the chart
+was made, to the minute (`generated 11.12.2026 12:59Z`).
+
+A chart starts in the middle of the night at its location: at the last full UTC hour
+nearest to solar midnight there, which is 00Z between 7.5°W and 7.5°E, 19Z in Delhi and
+05Z in New York. From there it covers `--days` times 24 hours.
+
 Output is a PNG (or SVG/PDF, by file extension) and optionally an interactive
 HTML page: hover for values, click legend entries to hide models, zoom with the mouse.
 HTML pages have an icon for the browser tab: a cloud of blurred dots in the colours of
@@ -55,13 +64,13 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | --- | --- |
 | `--lat`, `--lon`, `--name` | location (default: 50.93°N 7.07°E, a point on ECMWF's IFS ENS Europe grid); the title shows `--name` or the coordinates |
 | `--models a,b,…` | Open-Meteo ensemble model names |
-| `--days N` | forecast length in days |
+| `--days N` | length in days, counted from the last solar midnight at the location |
 | `--panels …` | subset and order of panels (default: all): `temperature`, `precipitation_probability` (≥ 0.1 mm/h), `precipitation_probability_05mm` (≥ 0.5 mm/h), `precipitation_accumulated`, `snowfall_accumulated`, `cloud_cover`, `wind_speed`, `wind_gusts`, `pressure` |
-| `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on. TIME must be a full hour (`2026-12-12 14:00` in local time or `2026-12-12T12:00Z`), or `now` for the start of the current hour. The sum is 0 at TIME; one hour later it is that hour's precipitation. The axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
+| `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on. TIME must be a full hour in UTC (`2026-12-12 12:00`, the same as `2026-12-12T12:00Z`; a time with another offset, such as `2026-12-12T13:00+01:00`, is converted), or `now` for the start of the current hour. The sum is 0 at TIME; one hour later it is that hour's precipitation. The axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |
-| `--csv FILE` | also write per-model quantiles (q05…q95) per variable and hour; prints the credit and licence to pass on with the file |
-| `--save-raw FILE` / `--input FILE` | store a response with its data credit, or re-plot it offline |
+| `--csv FILE` | also write per-model quantiles (q05…q95) per variable and hour (`time` is UTC, as `2026-12-12T12:00Z`); prints the credit and licence to pass on with the file |
+| `--save-raw FILE` / `--input FILE` | store a response with its data credit, or re-plot it offline. A file that an older version saved for a time zone with a half-hour offset (such as India) has steps within UTC hours and cannot be plotted; fetch the data again |
 | `--no-cache` | bypass the 1 h HTTP cache in `.cache/` |
 
 ## Published site
@@ -76,8 +85,8 @@ Pages. If any location fails, nothing is published and the previous version stay
 To add a place, append a `[[location]]` with `lat`, `lon` and optionally `name` to
 `site.toml`. `[defaults]` sets `days`, `models`, `panels` and `precip_from` for all
 locations; a location can override any of them. `precip_from` works like `--precip-from`:
-it must be a full hour (otherwise the location fails), and once the date drops out of the
-forecast, the charts accumulate from the start again.
+it must be a full hour in UTC (otherwise the location fails), and once the date drops out
+of the forecast, the charts accumulate from the start again.
 `site.toml` is public, so use towns rather than home addresses.
 
 ## Docker

@@ -14,6 +14,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from meteogram.ensemble import Ensemble, parse
+from meteogram.solar import midnight_hour
 
 ENSEMBLE_URL = "https://ensemble-api.open-meteo.com/v1/ensemble"
 META_URL = "https://ensemble-api.open-meteo.com/data/{domain}/static/meta.json"
@@ -53,22 +54,37 @@ def make_session(cache_dir: Path | None = Path(".cache")) -> requests.Session:
     return session
 
 
+def window_start(longitude: float, now: pd.Timestamp | None = None) -> pd.Timestamp:
+    """The last time it was about solar midnight at ``longitude``, as a full UTC hour.
+
+    A forecast that starts there begins in the middle of a night wherever the location is.
+    """
+    now = now if now is not None else pd.Timestamp.now(tz="UTC")
+    start = now.tz_convert("UTC").normalize() + pd.Timedelta(hours=midnight_hour(longitude))
+    return start if start <= now else start - pd.Timedelta(days=1)
+
+
 def build_params(
     latitude: float,
     longitude: float,
     variables: Sequence[str],
     models: Sequence[str],
     forecast_days: int,
-    timezone: str = "auto",
+    now: pd.Timestamp | None = None,
 ) -> dict[str, Any]:
+    """Request for ``forecast_days`` whole days from ``window_start`` on."""
+    start = window_start(longitude, now)
+    end = start + pd.Timedelta(days=forecast_days, hours=-1)
     return {
         "latitude": latitude,
         "longitude": longitude,
         "hourly": ",".join(variables),
         "models": ",".join(models),
-        "forecast_days": forecast_days,
-        "timezone": timezone,
-        # Epoch seconds stay unambiguous across DST changes; local ISO strings do not.
+        "start_hour": f"{start:%Y-%m-%dT%H:%M}",
+        "end_hour": f"{end:%Y-%m-%dT%H:%M}",
+        # Steps at full UTC hours. A local zone would put them at full local hours, which
+        # are half UTC hours in zones such as Asia/Kolkata.
+        "timezone": "GMT",
         "timeformat": "unixtime",
     }
 

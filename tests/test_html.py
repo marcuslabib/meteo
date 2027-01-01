@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
@@ -45,9 +46,10 @@ def test_precipitation_probability_is_dots_at_mid_hour_that_name_their_hour(samp
     _consensus, *dots = fig.data
     assert [trace.mode for trace in dots] == ["markers"] * len(sample.models)
     first = dots[0]
-    assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
-    assert first.text[1] == "00:00–01:00"
+    assert str(first.x[1]).replace("T", " ").startswith("2026-12-10 23:30")
+    assert first.text[1] == "23–00Z"
     assert "(%{text})" in first.hovertemplate
+    assert fig.layout.xaxis.hoverformat == "%a %d.%m."
     assert {trace.marker.symbol for trace in dots} == {"circle", "square"}
 
 
@@ -59,10 +61,10 @@ def test_consensus_is_a_grey_step_that_changes_between_the_mid_hours(sample, tmp
     assert (probability.showlegend, gusts.showlegend) == (True, False)
     assert probability.line.shape == "hvh"
     assert probability.line.color == CONSENSUS
-    assert str(probability.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
-    assert str(probability.x[-1]).replace("T", " ").startswith("2026-12-13 23:00")
+    assert str(probability.x[1]).replace("T", " ").startswith("2026-12-10 23:30")
+    assert str(probability.x[-1]).replace("T", " ").startswith("2026-12-13 22:00")
     assert probability.y[-1] == probability.y[-2]
-    assert probability.text[1] == "00:00–01:00"
+    assert probability.text[1] == "23–00Z"
     assert "All members: %{y:.0f} %" in probability.hovertemplate
     assert "All members: %{y:.1f} km/h" in gusts.hovertemplate
 
@@ -73,9 +75,9 @@ def test_wind_gusts_are_median_dots_at_mid_hour_that_name_their_hour(sample, tmp
     assert len(medians) == len(sample.models)
     bands = [trace for trace in fig.data if not trace.showlegend]
     first, band = medians[0], bands[0]
-    assert str(first.x[1]).replace("T", " ").startswith("2026-12-11 00:30")
+    assert str(first.x[1]).replace("T", " ").startswith("2026-12-10 23:30")
     assert list(band.x) == list(first.x)
-    assert first.text[1] == "00:00–01:00"
+    assert first.text[1] == "23–00Z"
     assert "(%{text}; 10%–90%: " in first.hovertemplate
 
 
@@ -84,7 +86,8 @@ def test_other_spreads_stay_lines_at_their_time_stamp(sample, tmp_path):
     medians = [trace for trace in fig.data if trace.showlegend]
     assert [trace.mode for trace in medians] == ["lines"] * len(sample.models)
     assert "%{text}" not in medians[0].hovertemplate
-    assert str(medians[0].x[1]).replace("T", " ").startswith("2026-12-11 01:00")
+    assert str(medians[0].x[1]).replace("T", " ").startswith("2026-12-11 00:00")
+    assert fig.layout.xaxis.hoverformat == "%a %d.%m. %HZ"
 
 
 def test_hover_lists_a_value_only_within_half_an_hour_of_it(sample, tmp_path):
@@ -119,7 +122,7 @@ def test_accumulation_panels_head_the_hover_with_accumulated_until(sample, tmp_p
         sample, tmp_path / "m.html", ["temperature", "snowfall_accumulated"], now=BEFORE_SAMPLE
     )
     assert fig.layout.xaxis.unifiedhovertitle.text is None
-    assert fig.layout.xaxis2.unifiedhovertitle.text == "Accumulated until %{x|%a %d.%m. %H:%M}"
+    assert fig.layout.xaxis2.unifiedhovertitle.text == "Accumulated until %{x|%a %d.%m. %HZ}"
 
 
 def test_line_panels_get_night_shading_and_the_reference_marker(sample, tmp_path):
@@ -137,10 +140,19 @@ def test_line_panels_get_night_shading_and_the_reference_marker(sample, tmp_path
     assert "since" in fig.layout.annotations[0].text
 
 
-def test_times_are_local_wall_clock(sample, tmp_path):
+def test_times_are_utc_and_the_axis_says_so(sample, tmp_path):
     fig = render_html(sample, tmp_path / "m.html", ["temperature"], now=BEFORE_SAMPLE)
-    first = fig.data[0].x[0]
-    assert str(first).startswith("2026-12-11T00:00") or str(first).startswith("2026-12-11 00:00")
+    assert str(fig.data[0].x[0]).replace("T", " ").startswith("2026-12-10 23:00")
+    assert fig.layout.xaxis.tickformat == "%HZ\n%a %d.%m."
+    assert "generated 01.12.2026 00:00Z" in fig.layout.title.text
+
+
+def test_the_now_marker_is_drawn_at_its_utc_time_whatever_its_zone(sample, tmp_path):
+    now = datetime(2026, 12, 11, 13, 59, tzinfo=ZoneInfo("Europe/Berlin"))
+    fig = render_html(sample, tmp_path / "m.html", ["temperature"], now=now)
+    (marker,) = [shape for shape in fig.layout.shapes if shape.type == "line"]
+    assert str(marker.x0).replace("T", " ").startswith("2026-12-11 12:59")
+    assert "generated 11.12.2026 12:59Z" in fig.layout.title.text
 
 
 def test_page_has_title_ecmwf_statement_and_disclaimer(sample, tmp_path):

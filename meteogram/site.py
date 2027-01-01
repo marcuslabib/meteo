@@ -23,15 +23,17 @@ from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT_HTML, credit_links, 
 from meteogram.models import chart_licence
 from meteogram.panels import (
     DEFAULT_PANELS,
+    MINUTE_STAMP,
     PANELS,
     RenderOptions,
     data_credit,
     format_coords,
     missing_variables,
-    parse_local_time,
+    parse_time,
     required_variables,
     resolve_precip_from,
     shows_ecmwf,
+    stamp,
 )
 from meteogram.plot import render, save_chart
 
@@ -50,7 +52,7 @@ class Location:
     models: tuple[str, ...] = api.DEFAULT_MODELS
     panels: tuple[str, ...] = DEFAULT_PANELS
     precip_from: str | datetime | None = None
-    """Full hour to accumulate precipitation from; ignored while outside the forecast."""
+    """Full hour (UTC) to accumulate precipitation from; ignored while outside the forecast."""
 
 
 def slugify(name: str) -> str:
@@ -86,7 +88,7 @@ def load_config(text: str) -> list[Location]:
             raise ValueError(f"{location.name}: unknown panel(s) {', '.join(unknown)}")
         if location.precip_from is not None:
             try:
-                parse_local_time(location.precip_from, "UTC")
+                parse_time(location.precip_from)
             except ValueError as exc:
                 raise ValueError(f"{location.name}: precip_from: {exc}") from exc
         locations.append(location)
@@ -191,7 +193,7 @@ def index_html(locations: Sequence[Location], now: datetime, repository: str | N
 </head>
 <body>
 <h1>Ensemble meteograms</h1>
-<p class="note">Updated {now:%Y-%m-%d %H:%M} UTC. Lines are ensemble medians, shading
+<p class="note">Updated {stamp(now, MINUTE_STAMP)}. Lines are ensemble medians, shading
 the 10–90 % (darker) and 5–95 % (lighter) ranges of the members. Click a chart for the
 interactive version.</p>
 {sections}

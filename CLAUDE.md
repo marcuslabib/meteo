@@ -49,7 +49,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `meteogram/api.py`: request parameters, HTTP session (retries, cache), model run
   times, and save/load of raw responses as `{"request", "response", "runs"}`.
 - `meteogram/ensemble.py`: response → `Ensemble`. Per variable it holds a DataFrame
-  indexed by local time, with MultiIndex columns `(model, member)`.
+  indexed by time (UTC), with MultiIndex columns `(model, member)`.
 - `meteogram/stats.py`: quantiles, exceedance probability, accumulation, CSV summary.
   Quantiles use Weibull plotting positions (k-th of n members = k/(n+1)), so that a
   p–q band of a calibrated ensemble holds the observation with probability q − p.
@@ -89,8 +89,19 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   before ICON-EU ends, blends into the global ensemble over those 3 h, and has no gusts
   after them. ICON-D2-EPS takes its boundary values from ICON-EU-EPS, so the two are not
   independent.
-- We request `timeformat=unixtime` and `timezone=auto`; local ISO strings are ambiguous
-  around DST changes.
+- We request `timeformat=unixtime` and `timezone=GMT` (`UTC` is accepted too and comes
+  back as `GMT`): the steps are full UTC hours. With `timezone=auto` the days start at
+  local midnight and the steps are full local hours, which are half UTC hours in zones
+  such as Asia/Kolkata (first step 18:30Z at 28.6°N 77.2°E; checked 2027-01-01). `parse`
+  rejects such a response, so a `--save-raw` file that an older version made for such a
+  zone cannot be plotted any more: `--input` reports it as a usage error, like any file
+  it cannot read. Older files for zones with full-hour offsets still plot.
+- `start_hour` and `end_hour` (`2027-01-01T19:00`, in the request's time zone, both
+  included) choose the hours freely, at the same call cost; `forecast_days` must then be
+  left out ("mutually exclusive"). Hours before now are served too: GEFS, MOGREPS-G,
+  ICON-D2 and IFS 0.25° had values back to the day before, IFS ENS Europe only from its
+  current run on (checked 2027-01-01). `forecast_days=N` alone gives N days from 00:00 of
+  the current day in the request's time zone.
 - `precipitation` at time t is the sum over the hour *ending* at t. GEFS is 3-hourly, and
   each 3 h total comes back as three equal hourly values (visible in `tests/data/`; checked
   again 2027-01-01).
@@ -123,18 +134,40 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   from 2026-12-11 13:59 CET (ICON-D2 native + regridded, ECMWF IFS ENS Europe, GEFS
   seamless, which comes back as `ncep_gefs_seamless` without a run time) with all 7
   variables, trimmed to the control plus members 1–3. All
-  72 h are kept, so ICON-D2's trailing nulls are included.
+  72 h are kept, so ICON-D2's trailing nulls are included. It was requested with
+  `timezone=auto`, so it starts at 23Z (local midnight); a request made now starts at 00Z.
 
 ## Conventions
 
 - New panel: add a `Panel` to `PANELS` in `panels.py`, listing the variables it needs.
   The CLI requests the union of variables over the selected panels. Both renderers
   handle `Spread`/`Dots`; a new layer type needs code in both.
+- Times: every time shown or written is UTC and ends in Z (owner's decision, 2027-01:
+  "consequently UTC", in the short form of the run label). A full hour is `01.01. 06Z`
+  (`HOUR_STAMP` in `panels.py`: model runs, start of the accumulation), on the axes `06Z`
+  with the weekday and date below, in the HTML hover `Fri 01.01. 06Z`. Only the time a
+  chart or the index page was made has minutes, and the year: `01.01.2027 16:52Z`
+  (`MINUTE_STAMP`). Format times with `stamp()`, which converts to UTC first. The
+  location's time zone is not known and not used: the night shading comes from the sun's
+  elevation. Input follows the display: `--precip-from` and `precip_from` without an
+  offset are UTC. `--csv` writes `time` as `2026-12-12T12:00Z`.
+- Where a chart starts (owner's decision, 2027-01: UTC times do not mean a start at 00Z;
+  "the astronomical time in the middle of a shaded night zone (approximately)"): at the
+  last full UTC hour nearest to mean solar midnight at the location's longitude
+  (`midnight_hour` in `solar.py`, `window_start` in `api.py`), for `days` × 24 h. Mean
+  solar time, not the true one, so that the hour does not change during the year. It is
+  00Z between 7.5°W and 7.5°E, so for both locations in `site.toml`, 19Z in Delhi and
+  05Z in New York. The daily Pages build runs just after it (00:17 UTC), so that it shows
+  three days ahead. The image axis puts dates at 00Z and also names the day a chart
+  starts in, at its left edge, unless the next date is too close (`DATE_LABEL_SPAN`). A
+  date that close to the right edge gets its tick without a label, which would stick
+  out of the chart (a start at 01Z to 05Z on a 3-day chart).
 - Where a value sits in time (Open-Meteo's "valid time", docs read 2026-12-21; display is
   the owner's decision): temperature, cloud cover, wind speed and pressure are
   instantaneous and drawn at their time stamp. A value that covers the hour ending at its
   stamp is drawn as a dot at the middle of that hour (11:30 for the 12:00 value), without
-  connecting lines, and the HTML hover names the hour: the precipitation probabilities
+  connecting lines, and the HTML hover names the hour (`11–12Z`, under a heading with
+  the date only): the precipitation probabilities
   (`Dots`) and the wind gusts, which are the hour's maximum (`Spread` with `mid_hour`:
   median dots over the bands). Accumulations are sums up to the stamp, and the HTML hover
   says "Accumulated until …" (`hover_title`). A new panel for a preceding-hour variable
@@ -156,11 +189,10 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
   config expires instead of breaking later site builds. Unparseable values are errors, and
-  so is a time that is not a full hour in the location's time zone, also outside the
-  forecast (owner's decision, 2026-12): sums are hourly and cannot start within an hour.
-  `now` is the one exception and means the start of the current hour. The API's hourly
-  steps are full local hours, also in half-hour zones (checked 2026-12-21 for
-  Asia/Kolkata). Inside the forecast, the accumulated-precipitation panel restarts each
+  so is a time that is not a full hour in UTC, also outside the forecast (owner's
+  decision, 2026-12): sums are hourly and cannot start within an hour. So a full local
+  hour in a half-hour zone (`18:00+05:30`) is an error. `now` is the one exception and
+  means the start of the current hour. Inside the forecast, the accumulated-precipitation panel restarts each
   member's sum at 0 at that hour, so the first value that can be above 0 is one hour later
   and is that hour's precipitation; it leaves earlier hours empty, and sets the y-axis top
   to the highest 5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later
@@ -189,8 +221,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   the icon where the site is at the root (Docker). Safari shows SVG icons from 26.0 on
   and uses the `.ico` before; whether it applies the filter or accepts the embedded icon
   was not tested.
-- plotly.js has no time zones: the HTML renderer passes local wall-clock times (zone
-  dropped), so the hour repeated at the autumn DST change overlaps.
+- plotly.js has no time zones: the HTML renderer passes UTC times with the zone dropped
+  (`_wall`).
 - HTML hover: plotly's unified hover lists each trace's nearest point up to 20 px from the
   hovered time, so a model that has ended, or not yet started, would stay in the box with
   a value from another hour (about 3 h away on a desktop 7-day chart, 10 h at phone
