@@ -13,6 +13,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from meteogram.ensemble import Ensemble
+from meteogram.favicon import INLINE_LINK
 from meteogram.models import LICENCE_URLS, ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
@@ -69,8 +70,13 @@ def render_html(
     title: str = "Ensemble meteogram",
     now: datetime | None = None,
     options: RenderOptions | None = None,
+    icon_links: str = INLINE_LINK,
 ) -> go.Figure:
-    """Write a standalone HTML page; plotly.js is loaded from its CDN."""
+    """Write a standalone HTML page; plotly.js is loaded from its CDN.
+
+    ``icon_links`` are the ``<link>`` elements for the page's icon; by default the icon is
+    part of the page.
+    """
     options = options or RenderOptions()
     styles = assign_styles(ensemble.models)
     tz = ZoneInfo(ensemble.timezone)
@@ -194,7 +200,8 @@ def render_html(
         config={"displaylogo": False, "responsive": True},
     )
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(_page(title, chart, page_notes(ensemble.models)), encoding="utf-8")
+    page = _page(title, chart, page_notes(ensemble.models), icon_links)
+    path.write_text(page, encoding="utf-8")
     return fig
 
 
@@ -204,13 +211,14 @@ def page_notes(models: Sequence[str]) -> str:
     return " ".join([*notes, DISCLAIMER_HTML])
 
 
-def _page(title: str, chart: str, notes: str) -> str:
+def _page(title: str, chart: str, notes: str, icon_links: str) -> str:
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
+{icon_links}
 <style>
   body {{ margin: 8px; font-family: {FONT}; }}
   .note {{ margin: 0 20px 1rem 60px; color: {INK_SECONDARY}; font-size: 11px; }}

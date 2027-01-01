@@ -18,7 +18,7 @@ from pathlib import Path
 
 import requests
 
-from meteogram import api
+from meteogram import api, favicon
 from meteogram.html import DISCLAIMER_HTML, ECMWF_STATEMENT_HTML, credit_links, render_html
 from meteogram.models import chart_licence
 from meteogram.panels import (
@@ -36,6 +36,8 @@ from meteogram.panels import (
 from meteogram.plot import render, save_chart
 
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"})
+OWN_FILES = frozenset({"index", "favicon", "apple-touch-icon"})
+"""Names, without suffix, of the files the site writes besides the locations' charts."""
 
 
 @dataclass(frozen=True)
@@ -92,6 +94,9 @@ def load_config(text: str) -> list[Location]:
     duplicates = sorted({slug for slug in slugs if slugs.count(slug) > 1})
     if duplicates:
         raise ValueError(f"duplicate location slug(s): {', '.join(duplicates)}")
+    taken = sorted(OWN_FILES.intersection(slugs))
+    if taken:
+        raise ValueError(f"location slug(s) that name the site's own files: {', '.join(taken)}")
     if not locations:
         raise ValueError("no [[location]] entries")
     return locations
@@ -135,8 +140,16 @@ def build_site(
         page = {suffix: out / f"{location.slug}.{suffix}" for suffix in ("png", "svg", "html")}
         figure = render(ensemble, page["png"], location.panels, title=title, options=options)
         save_chart(figure, page["svg"], title, ensemble.models)
-        render_html(ensemble, page["html"], location.panels, title=title, options=options)
+        render_html(
+            ensemble,
+            page["html"],
+            location.panels,
+            title=title,
+            options=options,
+            icon_links=favicon.FILE_LINKS,
+        )
         built.append(location)
+    favicon.write_icons(out)
     (out / "index.html").write_text(index_html(built, now, _repository_url()))
     return failures
 
@@ -167,6 +180,7 @@ def index_html(locations: Sequence[Location], now: datetime, repository: str | N
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ensemble meteograms</title>
+{favicon.FILE_LINKS}
 <style>
   body {{ font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #191919;
          max-width: 1200px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }}

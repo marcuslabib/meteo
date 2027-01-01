@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from meteogram import api, site
+from meteogram import api, favicon, site
 
 CONFIG = """
 [defaults]
@@ -45,6 +45,7 @@ def test_config_applies_defaults_and_names_unnamed_locations_by_coordinates():
             '[[location]]\nname = "a-b"\nlat = 2\nlon = 2\n',
             "duplicate",
         ),
+        ('[[location]]\nname = "Favicon"\nlat = 1\nlon = 1\n', "own files: favicon"),
     ],
 )
 def test_invalid_configs_are_rejected(text, message):
@@ -77,8 +78,13 @@ def test_build_writes_pages_and_reports_failed_locations(sample, tmp_path, monke
         "50-93-n-7-07-e.png",
         "50-93-n-7-07-e.svg",
         "50-93-n-7-07-e.html",
+        "favicon.ico",
+        "favicon.svg",
+        "apple-touch-icon.png",
     }
     index = (tmp_path / "index.html").read_text()
+    assert favicon.FILE_LINKS in index
+    assert favicon.FILE_LINKS in (tmp_path / "50-93-n-7-07-e.html").read_text()
     assert 'href="50-93-n-7-07-e.html"' in index
     assert "St. Moritz" not in index
     assert "Open-Meteo.com" in index

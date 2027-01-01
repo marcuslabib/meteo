@@ -18,8 +18,8 @@ display options will follow.
   `--csv FILE`, `--save-raw FILE`, `--input FILE`.
 - Re-plot offline: `python -m meteogram --input tests/data/ensemble_4models.json`
 - Site: `python -m meteogram.site --config site.toml --out _site` renders every
-  `[[location]]` (PNG, SVG, HTML) plus `index.html`. It exits 1 if any location fails, so
-  `.github/workflows/pages.yml` does not deploy a partial site.
+  `[[location]]` (PNG, SVG, HTML) plus `index.html` and the icon files. It exits 1 if any
+  location fails, so `.github/workflows/pages.yml` does not deploy a partial site.
 - Docker: `docker compose up --build -d` serves the site for `./site.toml` on
   http://localhost:8000. The image (`Dockerfile`, `docker/start.sh`) builds the site once
   at container start, from `$SITE_TOML` if set, else `/app/site.toml`, then serves it
@@ -55,6 +55,7 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   HTML renderer (plotly). Both draw the same `PanelData`; keep them in step.
 - `meteogram/solar.py`: sun elevation and night intervals for the night shading.
 - `meteogram/theme.py`: colours shared by both renderers.
+- `meteogram/favicon.py`: the pages' icon, one geometry as SVG, PNG and ICO.
 - `meteogram/cli.py`: argparse entry point.
 - `meteogram/site.py`: static site for the locations in `site.toml` (GitHub Pages).
 
@@ -152,6 +153,16 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   look at the PNG before calling the change done. For HTML, screenshot it with headless
   Chrome (`--headless=new --screenshot=… --virtual-time-budget=8000 file://…`); the page
   needs `cdn.plot.ly`.
+- Icon (`favicon.py`): a white cloud with a grey outline holding five dots in the first
+  three palette colours, so it shows on light and dark tab bars. At 16 px each dot covers
+  3 × 3 whole pixels with 1 px between dots; keep dots on that grid (odd centres on the
+  32-unit canvas), since finer dots blur into each other at tab size. Site pages link
+  the three files next to them (`FILE_LINKS`), because the Pages site is not at the
+  root of its host; a `--html` page embeds the SVG (`INLINE_LINK`) to stay one file.
+  Chromium (checked 2027-01-01) takes `favicon.svg` on the pages, since the `.ico` link
+  has a size, and `/favicon.ico` when it shows a chart image directly, which only finds
+  the icon where the site is at the root (Docker). Safari shows SVG icons from 26.0 on
+  and uses the `.ico` before; whether it accepts the embedded one was not tested.
 - plotly.js has no time zones: the HTML renderer passes local wall-clock times (zone
   dropped), so the hour repeated at the autumn DST change overlaps.
 - Tested versions: only what CI installs, i.e. Python 3.12 and the latest release of each

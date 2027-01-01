@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 
+from meteogram.favicon import FILE_LINKS, INLINE_LINK
 from meteogram.html import (
     DISCLAIMER_HTML,
     ECMWF_STATEMENT_HTML,
@@ -120,6 +121,16 @@ def test_page_has_title_ecmwf_statement_and_disclaimer(sample, tmp_path):
     assert "<title>A &lt; B</title>" in page
     assert ECMWF_STATEMENT_HTML in page
     assert DISCLAIMER_HTML in page
+
+
+def test_page_embeds_its_icon_unless_given_links_to_icon_files(sample, tmp_path):
+    path = tmp_path / "m.html"
+    render_html(sample, path, ["temperature"], now=BEFORE_SAMPLE)
+    assert INLINE_LINK in path.read_text()
+    render_html(sample, path, ["temperature"], now=BEFORE_SAMPLE, icon_links=FILE_LINKS)
+    page = path.read_text()
+    assert FILE_LINKS in page
+    assert INLINE_LINK not in page
 
 
 def test_ecmwf_statement_only_when_ecmwf_data_is_shown():

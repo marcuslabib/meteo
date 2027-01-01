@@ -30,6 +30,8 @@ Open-Meteo publishes it, the run the data comes from (e.g. `run 11.12. 06Z`).
 
 Output is a PNG (or SVG/PDF, by file extension) and optionally an interactive
 HTML page: hover for values, click legend entries to hide models, zoom with the mouse.
+HTML pages have an icon for the browser tab: a cloud holding five dots in the colours of
+the default model families.
 
 ## Quick start
 
@@ -57,7 +59,8 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 ## Published site
 
 `python -m meteogram.site` renders every location in [`site.toml`](site.toml) as PNG,
-SVG and interactive HTML, plus an `index.html`, into `_site/`. The
+SVG and interactive HTML, plus an `index.html` and the pages' icon (`favicon.ico`,
+`favicon.svg`, `apple-touch-icon.png`), into `_site/`. The
 [Pages workflow](.github/workflows/pages.yml) does this on every push to `main` and when
 started by hand (Actions → Pages → Run workflow), then publishes the result on GitHub
 Pages. If any location fails, nothing is published and the previous version stays online.
@@ -123,7 +126,8 @@ versions are tested.
 
 ## Licence
 
-- **Code:** [0BSD](LICENSE). Use it for anything; no conditions.
+- **Code:** [0BSD](LICENSE). Use it for anything; no conditions. That includes the
+  pages' icon, which the code draws.
 - **Weather data, test data and generated charts:** these are not 0BSD.
   - The weather data comes from [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0).
     It is based on data from the providers of the selected models (DWD, ECMWF, NOAA,
