@@ -59,7 +59,8 @@ class Ensemble:
                 f"{when.tz_convert('UTC'):%Y-%m-%d %H:%MZ} is outside the forecast "
                 f"({self.time[0]:%Y-%m-%d %H:%MZ} – {self.time[-1]:%Y-%m-%d %H:%MZ})"
             )
-        return self.time[self.time.searchsorted(when, side="right") - 1]
+        # The index counts seconds, and pandas refuses to look up a time it cannot hold.
+        return self.time[self.time.searchsorted(when.floor("s"), side="right") - 1]
 
 
 def parse(payload: dict[str, Any], variables: Sequence[str], models: Sequence[str]) -> Ensemble:

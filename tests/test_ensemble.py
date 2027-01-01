@@ -127,6 +127,7 @@ def test_step_at_or_before_snaps_down_to_the_full_hour(sample):
     step = sample.time[10]
     assert sample.step_at_or_before(step) == step
     assert sample.step_at_or_before(step + pd.Timedelta(minutes=59)) == step
+    assert sample.step_at_or_before(step + pd.Timedelta("59min 59.999999s")) == step
 
 
 def test_step_at_or_before_rejects_times_outside_the_data(sample):

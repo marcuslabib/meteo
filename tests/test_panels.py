@@ -6,7 +6,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from meteogram import panels
 from meteogram.models import assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
@@ -201,6 +200,8 @@ def test_parse_time_reads_times_without_offset_as_utc():
         when = parse_time(value)
         assert when == expected
         assert str(when.tz) == "UTC"
+    during_an_hour = pd.Timestamp("2026-12-12 13:40:31.123456", tz="Europe/Berlin")
+    assert parse_time("now", during_an_hour) == expected
     assert str(parse_time("now").tz) == "UTC"
 
 
@@ -234,11 +235,17 @@ def test_precip_reference_within_a_utc_hour_is_an_error_also_outside_the_forecas
         resolve_precip_from(value, sample)
 
 
-def test_precip_reference_now_is_the_start_of_the_current_hour(sample, monkeypatch):
-    during_an_hour = pd.Timestamp("2026-12-12 12:40", tz="UTC")
-    monkeypatch.setattr(panels, "parse_time", lambda value: during_an_hour)
-    assert resolve_precip_from("now", sample) == sample.time[37]
-    assert resolve_precip_from(" NOW ", sample) == sample.time[37]
+def test_precip_reference_now_is_the_start_of_the_current_hour(sample):
+    during_an_hour = pd.Timestamp("2026-12-12 13:40:31.123456", tz="Europe/Berlin")
+    assert resolve_precip_from("now", sample, during_an_hour) == sample.time[37]
+    assert resolve_precip_from(" NOW ", sample, during_an_hour) == sample.time[37]
+
+
+def test_precip_reference_now_reads_the_clock(sample):
+    current_hour = pd.Timestamp.now(tz="UTC").floor("h")
+    time = (sample.time - sample.time[37] + current_hour).as_unit(sample.time.unit)
+    step = resolve_precip_from("now", replace(sample, time=time))
+    assert current_hour <= step <= pd.Timestamp.now(tz="UTC")
 
 
 def test_accumulation_is_zero_at_the_reference_and_the_next_hours_precipitation_after_it(sample):

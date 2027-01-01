@@ -97,20 +97,23 @@ def stamp(when: datetime, pattern: str = HOUR_STAMP) -> str:
     return pd.Timestamp(when).tz_convert("UTC").strftime(pattern)
 
 
-def parse_time(value: str | datetime) -> pd.Timestamp:
-    """``now`` or a date and time, as UTC; without a UTC offset it is read as UTC.
+def parse_time(value: str | datetime, now: pd.Timestamp | None = None) -> pd.Timestamp:
+    """A date and time, as UTC; without a UTC offset it is read as UTC.
 
-    Raises ValueError if ``value`` is not a date and time.
+    ``now`` is the start of the current hour. Raises ValueError if ``value`` is neither.
     """
     if _is_now(value):
-        return pd.Timestamp.now(tz="UTC")
+        now = now if now is not None else pd.Timestamp.now(tz="UTC")
+        return now.tz_convert("UTC").floor("h")
     when = pd.Timestamp(value)
     if pd.isna(when):
         raise ValueError(f"not a date and time: {value!r}")
     return when.tz_localize("UTC") if when.tzinfo is None else when.tz_convert("UTC")
 
 
-def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.Timestamp | None:
+def resolve_precip_from(
+    value: str | datetime | None, ensemble: Ensemble, now: pd.Timestamp | None = None
+) -> pd.Timestamp | None:
     """Time step to accumulate precipitation from; ``now`` is the start of the current hour.
 
     None, as if no reference were given, when ``value`` is None or lies outside the forecast,
@@ -121,9 +124,8 @@ def resolve_precip_from(value: str | datetime | None, ensemble: Ensemble) -> pd.
     """
     if value is None:
         return None
-    when = parse_time(value)
-    within_an_hour = when.minute or when.second or when.microsecond or when.nanosecond
-    if within_an_hour and not _is_now(value):
+    when = parse_time(value, now)
+    if when != when.floor("h"):
         raise ValueError(f"not a full hour in UTC: {value!r}")
     if not ensemble.time[0] <= when <= ensemble.time[-1]:
         return None
