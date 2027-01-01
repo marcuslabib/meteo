@@ -180,13 +180,15 @@ def _format_time_axis(ax: Axes, time: pd.DatetimeIndex) -> None:
     ax.set_xlim(time[0], time[-1])
     span = time[-1] - time[0]
     days = span.total_seconds() / 86400
+    room = DATE_LABEL_SPAN * span
     dates = pd.date_range(time[0].ceil("D"), time[-1], freq="D")
     # A chart that starts within a day names that day at its left edge, unless the next
-    # date follows too closely for both labels.
-    if dates.empty or dates[0] - time[0] >= DATE_LABEL_SPAN * span:
+    # date follows too closely for both labels. A date too close to the right edge for its
+    # label, which would stick out of the chart, keeps its tick only.
+    if dates.empty or dates[0] - time[0] >= room:
         dates = dates.insert(0, time[0])
-    ax.set_xticks(mdates.date2num(dates.to_pydatetime()))
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%a %d.%m.", tz=UTC))
+    labels = [f"{date:%a %d.%m.}" if time[-1] - date >= room else "" for date in dates]
+    ax.set_xticks(mdates.date2num(dates.to_pydatetime()), labels)
     hours = (6, 12, 18) if days <= 5 else (12,)
     ax.xaxis.set_minor_locator(mdates.HourLocator(byhour=hours, tz=UTC))
     ax.xaxis.set_minor_formatter(mdates.DateFormatter("%HZ", tz=UTC))

@@ -157,7 +157,9 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   00Z between 7.5°W and 7.5°E, so for both locations in `site.toml`, 19Z in Delhi and
   05Z in New York. The daily Pages build runs just after it (00:17 UTC), so that it shows
   three days ahead. The image axis puts dates at 00Z and also names the day a chart
-  starts in, at its left edge, unless the next date is too close (`DATE_LABEL_SPAN`).
+  starts in, at its left edge, unless the next date is too close (`DATE_LABEL_SPAN`). A
+  date that close to the right edge gets its tick without a label, which would stick
+  out of the chart (a start at 01Z to 05Z on a 3-day chart).
 - Where a value sits in time (Open-Meteo's "valid time", docs read 2026-12-21; display is
   the owner's decision): temperature, cloud cover, wind speed and pressure are
   instantaneous and drawn at their time stamp. A value that covers the hour ending at its

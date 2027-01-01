@@ -6,6 +6,7 @@ import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from PIL import Image
 
@@ -117,6 +118,10 @@ def test_legend_has_no_markers_without_a_panel_of_dots(sample, tmp_path):
     assert {line.get_marker() for line in fig.legends[0].findobj(Line2D)} == {"None"}
 
 
+def _date_labels(fig: Figure) -> list[str]:
+    return [label.get_text() for label in fig.axes[-1].get_xticklabels()]
+
+
 def test_axis_and_heading_are_in_utc_and_say_so(sample, tmp_path):
     now = datetime(2026, 12, 11, 13, 59, tzinfo=ZoneInfo("Europe/Berlin"))
     fig = render(sample, tmp_path / "m.png", ["temperature"], title="Here", now=now)
@@ -126,28 +131,33 @@ def test_axis_and_heading_are_in_utc_and_say_so(sample, tmp_path):
     assert axis.get_minor_formatter()(noon) == "12Z"
     midnight = mdates.date2num(datetime(2026, 12, 11, tzinfo=UTC))
     assert midnight in axis.get_majorticklocs()
-    assert axis.get_major_formatter()(midnight) == "Fri 11.12."
+    assert _date_labels(fig)[0] == "Fri 11.12."
     assert fig.texts[0].get_text() == "Here · generated 11.12.2026 12:59Z"
 
 
 @pytest.mark.parametrize(
     ("first_hour", "dates"),
     [
-        ("2026-12-11 05:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12.", "Mon 14.12."]),
-        ("2026-12-10 22:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12."]),
         ("2026-12-11 00:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12."]),
+        ("2026-12-10 22:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12."]),
+        ("2026-12-10 19:00", ["Thu 10.12.", "Fri 11.12.", "Sat 12.12.", "Sun 13.12."]),
+        ("2026-12-11 01:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12.", ""]),
+        ("2026-12-11 05:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12.", ""]),
+        ("2026-12-11 06:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12.", "Mon 14.12."]),
     ],
 )
-def test_a_chart_that_starts_within_a_day_names_that_day_where_there_is_room(
+def test_a_day_at_an_edge_of_the_chart_is_named_only_where_its_label_has_room(
     sample, tmp_path, first_hour, dates
 ):
     shift = pd.Timestamp(first_hour, tz="UTC") - sample.time[0]
     data = {key: table.set_axis(table.index + shift) for key, table in sample.data.items()}
     shifted = replace(sample, time=sample.time + shift, data=data)
     fig = render(shifted, tmp_path / "m.png", ["temperature"], now=BEFORE_SAMPLE)
-    axis = fig.axes[0].xaxis
-    assert [axis.get_major_formatter()(tick) for tick in axis.get_majorticklocs()] == dates
-    assert axis.get_majorticklocs()[0] >= mdates.date2num(shifted.time[0])
+    ticks = fig.axes[0].xaxis.get_majorticklocs()
+    assert _date_labels(fig) == dates
+    assert ticks[0] >= mdates.date2num(shifted.time[0])
+    assert ticks[-1] <= mdates.date2num(shifted.time[-1])
+    assert len(ticks) == len(dates)
 
 
 def test_night_shading_follows_the_location(sample, tmp_path):
