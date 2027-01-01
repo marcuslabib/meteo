@@ -93,7 +93,9 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   back as `GMT`): the steps are full UTC hours. With `timezone=auto` the days start at
   local midnight and the steps are full local hours, which are half UTC hours in zones
   such as Asia/Kolkata (first step 18:30Z at 28.6°N 77.2°E; checked 2027-01-01). `parse`
-  rejects such a response.
+  rejects such a response, so a `--save-raw` file that an older version made for such a
+  zone cannot be plotted any more: `--input` reports it as a usage error, like any file
+  it cannot read. Older files for zones with full-hour offsets still plot.
 - `start_hour` and `end_hour` (`2027-01-01T19:00`, in the request's time zone, both
   included) choose the hours freely, at the same call cost; `forecast_days` must then be
   left out ("mutually exclusive"). Hours before now are served too: GEFS, MOGREPS-G,

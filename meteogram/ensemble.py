@@ -71,7 +71,9 @@ def parse(payload: dict[str, Any], variables: Sequence[str], models: Sequence[st
         raise ValueError("response has ISO times; request it with timeformat=unixtime")
     time = pd.to_datetime(raw_time, unit="s", utc=True).rename("time")
     if (time != time.floor("h")).any():
-        raise ValueError("response has steps within UTC hours; request it with timezone=GMT")
+        raise ValueError(
+            "time steps are not full UTC hours; fetch the data again (requested with timezone=GMT)"
+        )
 
     longest_first = sorted(variables, key=len, reverse=True)
     columns: dict[str, dict[tuple[str, int], np.ndarray]] = {v: {} for v in variables}

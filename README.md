@@ -70,7 +70,7 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |
 | `--csv FILE` | also write per-model quantiles (q05…q95) per variable and hour (`time` is UTC, as `2026-12-12T12:00Z`); prints the credit and licence to pass on with the file |
-| `--save-raw FILE` / `--input FILE` | store a response with its data credit, or re-plot it offline |
+| `--save-raw FILE` / `--input FILE` | store a response with its data credit, or re-plot it offline. A file that an older version saved for a time zone with a half-hour offset (such as India) has steps within UTC hours and cannot be plotted; fetch the data again |
 | `--no-cache` | bypass the 1 h HTTP cache in `.cache/` |
 
 ## Published site

@@ -49,6 +49,31 @@ def test_each_panel_renders_alone(sample_path, tmp_path, panel):
     assert out.read_bytes()[:4] == PNG_MAGIC
 
 
+def test_a_saved_response_with_steps_within_utc_hours_is_a_usage_error(
+    sample_path, tmp_path, capsys
+):
+    saved = json.loads(sample_path.read_text())
+    hourly = saved["response"]["hourly"]
+    hourly["time"] = [seconds + 1800 for seconds in hourly["time"]]
+    half_hour_zone = tmp_path / "delhi.json"
+    half_hour_zone.write_text(json.dumps(saved))
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(half_hour_zone)])
+    assert exc.value.code == 2
+    assert "delhi.json: time steps are not full UTC hours" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("content", [None, "no json", "{}"])
+def test_an_input_file_that_cannot_be_read_is_a_usage_error(tmp_path, capsys, content):
+    path = tmp_path / "raw.json"
+    if content is not None:
+        path.write_text(content)
+    with pytest.raises(SystemExit) as exc:
+        main(["--input", str(path)])
+    assert exc.value.code == 2
+    assert "--input" in capsys.readouterr().err
+
+
 def test_unknown_panel_is_a_usage_error(sample_path):
     with pytest.raises(SystemExit) as exc:
         main(["--input", str(sample_path), "--panels", "temperature,humidity"])

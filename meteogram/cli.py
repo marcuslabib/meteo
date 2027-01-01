@@ -96,9 +96,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     lat, lon = DEFAULT_LOCATION if args.lat is None else (args.lat, args.lon)
 
     if args.input:
-        params, payload, runs = api.load_response(args.input)
-        lat, lon = params["latitude"], params["longitude"]
-        ensemble = parse(payload, _csv(params["hourly"]), _csv(params["models"]))
+        try:
+            params, payload, runs = api.load_response(args.input)
+            lat, lon = params["latitude"], params["longitude"]
+            ensemble = parse(payload, _csv(params["hourly"]), _csv(params["models"]))
+        except (OSError, ValueError) as exc:
+            parser.error(f"--input {args.input}: {exc}")
         ensemble.runs = runs
     else:
         session = api.make_session(cache_dir=None if args.no_cache else Path(".cache"))
