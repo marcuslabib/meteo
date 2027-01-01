@@ -6,16 +6,24 @@ RUN apt-get update \
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/app \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore \
     MPLCONFIGDIR=/tmp/matplotlib
 
 WORKDIR /app
-COPY pyproject.toml README.md LICENSE NOTICE.md ./
+# Only the dependencies are installed, and before the source is copied: a source change
+# then reuses this layer. The package itself runs from /app (PYTHONPATH).
+COPY pyproject.toml ./
+RUN python -c "import tomllib; \
+        print(*tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies'], sep='\n')" \
+        > /tmp/requirements.txt \
+    && pip install -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt \
+    && useradd meteogram
 COPY meteogram meteogram
-RUN pip install . && useradd meteogram
-COPY site.toml docker/nginx.conf docker/start.sh ./
+COPY README.md LICENSE NOTICE.md site.toml docker/nginx.conf docker/start.sh ./
 
 USER meteogram
 STOPSIGNAL SIGQUIT

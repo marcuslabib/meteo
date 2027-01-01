@@ -24,14 +24,22 @@ display options will follow.
   http://localhost:8000. The image (`Dockerfile`, `docker/start.sh`) builds the site once
   at container start, from `$SITE_TOML` if set, else `/app/site.toml`, then serves it
   with nginx (`docker/nginx.conf`: gzip and brotli; Debian 13 has no nginx zstd module),
-  also when some locations failed; a restart refreshes it. It runs unprivileged and must
-  write only to `/tmp`, so that it keeps working with a read-only root filesystem, no
-  capabilities and `no-new-privileges` (both compose files and the CI smoke test use all
-  three). `compose.ghcr.yaml` runs the published `ghcr.io/marcuslabib/meteo` image with
-  the config inline in `SITE_TOML` (Compose cannot mount an inline file into a read-only
-  container) and needs no clone. `.github/workflows/image.yml` smoke-tests the image
-  (live API), including gzip and brotli negotiation, and pushes it from `main` for amd64
-  and arm64.
+  also when some locations failed; a restart refreshes it. With `QUIT_AFTER_SECONDS` set
+  (24 hours in `compose.yaml`, unset in `compose.ghcr.yaml`; owner's decision, 2027-01),
+  a timer in `start.sh` sends nginx SIGQUIT after that time and the restart policy starts
+  the container again; nginx must stay the main process, so no wrapper such as `timeout`.
+  The `Dockerfile` installs only the dependencies, read from `pyproject.toml`, before it
+  copies the source, so that a source change reuses that layer (which keeps its
+  dependency versions until `pyproject.toml` or the base image changes). The package
+  itself is not installed: it runs from `/app` (`PYTHONPATH`), and the image has no
+  `meteogram` command. It runs unprivileged and must write only to `/tmp`, so that it
+  keeps working with a read-only root filesystem, no capabilities and `no-new-privileges`
+  (both compose files and the CI smoke test use all three). `compose.ghcr.yaml` runs the
+  published `ghcr.io/marcuslabib/meteo` image with the config inline in `SITE_TOML`
+  (Compose cannot mount an inline file into a read-only container) and needs no clone.
+  `.github/workflows/image.yml` smoke-tests the image (live API), including gzip and
+  brotli negotiation and the quit after `QUIT_AFTER_SECONDS`, and pushes it from `main`
+  for amd64 and arm64.
 
 Live runs need network access to `ensemble-api.open-meteo.com`. HTTP responses are cached
 for 1 h in `.cache/`; `--no-cache` bypasses it.

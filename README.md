@@ -77,16 +77,21 @@ forecast, the charts accumulate from the start again.
 The image `ghcr.io/marcuslabib/meteo` contains the code and its dependencies, no charts.
 When a container starts, it renders every location in its config and serves the site
 (index page, PNG, SVG and interactive HTML) on port 8000. The charts do not update while
-it runs: restart the container for a new forecast. With the models of this repository's
-`site.toml`, each start costs about 84 of the 10 000 free daily Open-Meteo calls per
-location, and the charts are CC BY-SA 4.0 because they include Met Office data (see
-[Licence](#licence)).
+it runs: restart the container for a new forecast. With `QUIT_AFTER_SECONDS` set, the
+container quits by itself after that many seconds, so that a restart policy such as
+`unless-stopped` starts it again with a new forecast. With the models of this
+repository's `site.toml`, each start costs about 84 of the 10 000 free daily Open-Meteo
+calls per location, and the charts are CC BY-SA 4.0 because they include Met Office data
+(see [Licence](#licence)).
 
 - **Without a clone:** save [`compose.ghcr.yaml`](compose.ghcr.yaml) as `compose.yaml`
   in an empty folder, put your locations into its `SITE_TOML` variable, and run
   `docker compose up -d`. The charts are on http://localhost:8000.
 - **From a clone:** `docker compose up --build -d` builds the image from the source and
-  uses `./site.toml` (see [`compose.yaml`](compose.yaml)).
+  uses `./site.toml` (see [`compose.yaml`](compose.yaml)). It sets `QUIT_AFTER_SECONDS`
+  to 24 hours. A rebuild reuses the layer with the dependencies as long as
+  `pyproject.toml` is unchanged; `docker compose build --pull --no-cache` updates them
+  and the base image.
 - **Plain Docker:**
   ```sh
   docker run -p 127.0.0.1:8000:8000 -v "$PWD/my.toml:/app/site.toml:ro" \
