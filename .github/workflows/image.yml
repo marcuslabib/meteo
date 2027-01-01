@@ -29,8 +29,9 @@ jobs:
             lat = 50.93
             lon = 7.07
         run: |
-          docker run -d --name meteogram -p 8000:8000 -e SITE_TOML --read-only --tmpfs /tmp \
-            --cap-drop ALL --security-opt no-new-privileges meteogram:test
+          docker run -d --name meteogram -p 8000:8000 -e SITE_TOML -e QUIT_AFTER_SECONDS=20 \
+            --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            meteogram:test
           for _ in $(seq 60); do
             curl -fsS -o index.html http://localhost:8000/ && break
             sleep 2
@@ -47,6 +48,7 @@ jobs:
           }
           check "gzip, deflate" gzip
           check "gzip, deflate, br, zstd" br
+          test "$(timeout 60 docker wait meteogram)" = 0
       - id: meta
         uses: docker/metadata-action@v6
         with:
