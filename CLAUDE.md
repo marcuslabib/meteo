@@ -69,7 +69,9 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   ≈ 2 days, ICON-EPS seamless ≈ 7.5 days, UKMO / ECMWF / GEFS ≥ 10 days.
 - We request `timeformat=unixtime` and `timezone=auto`; local ISO strings are ambiguous
   around DST changes.
-- `precipitation` at time t is the sum over the hour *ending* at t.
+- `precipitation` at time t is the sum over the hour *ending* at t. GEFS is 3-hourly, and
+  each 3 h total comes back as three equal hourly values (visible in `tests/data/`; checked
+  again 2027-01-01).
 - Errors come back as HTTP 400 with `{"error": true, "reason": "..."}`.
 - ECMWF ensembles: `ecmwf_ifs_europe_ensemble` (native O1280 grid, about 9 km, hourly up
   to 90 h, 0z and 6z runs only; 50.93°N 7.07°E is one of its grid points),
@@ -109,18 +111,25 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   the owner's decision): temperature, cloud cover, wind speed and pressure are
   instantaneous and drawn at their time stamp. A value that covers the hour ending at its
   stamp is drawn as a dot at the middle of that hour (11:30 for the 12:00 value), without
-  connecting lines, and the HTML hover names the hour: the precipitation probability
+  connecting lines, and the HTML hover names the hour: the precipitation probabilities
   (`Dots`) and the wind gusts, which are the hour's maximum (`Spread` with `mid_hour`:
   median dots over the bands). Accumulations are sums up to the stamp, and the HTML hover
   says "Accumulated until …" (`hover_title`). A new panel for a preceding-hour variable
   follows the same rule.
-- Consensus (owner's decision, 2026-12): the probability and gust panels also draw a grey
-  step over each hour, computed over the members of all models together (`Panel.consensus`,
-  `PanelData.consensus`). Every member weighs the same on purpose, so ECMWF's 51 members
-  count for more than ICON-D2's 20; it is a pooled raw ensemble, not a calibrated blend.
-  The pool shrinks where a model's horizon ends, and requesting the same model twice
-  (ICON-D2 native and regridded, as in `tests/data/`) counts it twice. Not drawn for a
-  single model.
+- Precipitation probability: one panel per limit (owner's decision, 2027-01: a further
+  panel, not both limits in one). 0.1 mm/h is any measurable precipitation, the limit of
+  Open-Meteo's own `precipitation_probability` (docs read 2027-01-01); 0.5 mm/h
+  (`precipitation_probability_05mm`) sits directly below it. Both come from
+  `_precipitation_probability(threshold_mm)` in `panels.py`, are in `DEFAULT_PANELS` and
+  need only `precipitation`, so the second costs no API calls. At 0.5 mm/h the 3-hourly
+  models read low: a GEFS member reaches it only with 1.5 mm in 3 h.
+- Consensus (owner's decision, 2026-12): the probability panels and the gust panel also
+  draw a grey step over each hour, computed over the members of all models together
+  (`Panel.consensus`, `PanelData.consensus`). Every member weighs the same on purpose, so
+  ECMWF's 51 members count for more than ICON-D2's 20; it is a pooled raw ensemble, not a
+  calibrated blend. The pool shrinks where a model's horizon ends, and requesting the same
+  model twice (ICON-D2 native and regridded, as in `tests/data/`) counts it twice. Not
+  drawn for a single model.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
   config expires instead of breaking later site builds. Unparseable values are errors, and

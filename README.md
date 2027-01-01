@@ -7,14 +7,18 @@ side by side. Data comes from the
 Each panel shows, per model, the ensemble median (line) and the 10–90 % and 5–95 %
 member ranges (darker and lighter shading), hourly and in local time, with night shaded
 grey. Values that cover an hour instead of a moment are dots at the middle of that hour:
-the precipitation probability (one dot per model, no ranges) and the wind gusts (the
-hour's maximum; median dots over the ranges). With several models, these two panels also
+the precipitation probabilities (one dot per model, no ranges) and the wind gusts (the
+hour's maximum; median dots over the ranges). With several models, these panels also
 get a grey step line computed over the members of all models together, each member
 weighing the same, so a model with more members counts for more. Accumulated values are
 sums up to their time:
 
 - 2 m temperature
-- probability of precipitation ≥ 0.1 mm/h
+- probability of precipitation ≥ 0.1 mm/h (any measurable precipitation) and, in a panel
+  of its own, ≥ 0.5 mm/h (rain you would notice): the share of members with at least that
+  much in the hour. Models with 3-hourly data (GEFS) come with each total spread evenly
+  over its three hours, so they reach 0.5 mm/h only from 1.5 mm in 3 h on and miss
+  shorter showers
 - accumulated precipitation and snowfall
 - cloud cover in oktas (eighths of the sky; Open-Meteo gives percent)
 - 10 m wind speed and gusts
@@ -42,7 +46,7 @@ python -m meteogram --lat 47.42 --lon 10.98 --name Zugspitze --days 7 \
 | `--lat`, `--lon`, `--name` | location (default: 50.93°N 7.07°E, a point on ECMWF's IFS ENS Europe grid); the title shows `--name` or the coordinates |
 | `--models a,b,…` | Open-Meteo ensemble model names |
 | `--days N` | forecast length in days |
-| `--panels …` | subset and order of panels (default: all): `temperature`, `precipitation_probability`, `precipitation_accumulated`, `snowfall_accumulated`, `cloud_cover`, `wind_speed`, `wind_gusts`, `pressure` |
+| `--panels …` | subset and order of panels (default: all): `temperature`, `precipitation_probability` (≥ 0.1 mm/h), `precipitation_probability_05mm` (≥ 0.5 mm/h), `precipitation_accumulated`, `snowfall_accumulated`, `cloud_cover`, `wind_speed`, `wind_gusts`, `pressure` |
 | `--precip-from TIME` | accumulate precipitation and snowfall only from TIME on. TIME must be a full hour (`2026-12-12 14:00` in local time or `2026-12-12T12:00Z`), or `now` for the start of the current hour. The sum is 0 at TIME; one hour later it is that hour's precipitation. The axis is zoomed to the first 12 h after it. A TIME outside the forecast is ignored, as if not given |
 | `-o FILE` | image file, format by extension: `.png` (default `out/meteogram.png`), `.svg`, `.pdf` |
 | `--html FILE` | also write the interactive HTML page (loads plotly.js from its CDN) |
