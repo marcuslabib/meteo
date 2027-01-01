@@ -153,16 +153,20 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   look at the PNG before calling the change done. For HTML, screenshot it with headless
   Chrome (`--headless=new --screenshot=… --virtual-time-budget=8000 file://…`); the page
   needs `cdn.plot.ly`.
-- Icon (`favicon.py`): a white cloud with a grey outline holding five dots in the first
-  three palette colours, so it shows on light and dark tab bars. At 16 px each dot covers
-  3 × 3 whole pixels with 1 px between dots; keep dots on that grid (odd centres on the
-  32-unit canvas), since finer dots blur into each other at tab size. Site pages link
-  the three files next to them (`FILE_LINKS`), because the Pages site is not at the
-  root of its host; a `--html` page embeds the SVG (`INLINE_LINK`) to stay one file.
+- Icon (`favicon.py`, the owner's idea, 2027-01): a cloud of dots in the first three
+  palette colours, as a reminder of an ensemble, with three blue streaks of rain below.
+  Dots this small blur at tab size in any case, so the icon blurs them itself (`BLUR`,
+  about one pixel of a 16 px rendering) and then raises the opacity (`OPACITY_GAIN`),
+  which keeps it visible on dark tab bars; that way every size looks alike. The dots are
+  the letters of `_CLOUD`. `png()` must stay in step with the SVG's filter: it blurs
+  sRGB values after drawing the pixels, as browsers do. Site pages link the three files
+  next to them (`FILE_LINKS`), because the Pages site is not at the root of its host; a
+  `--html` page embeds the SVG (`INLINE_LINK`) to stay one file.
   Chromium (checked 2027-01-01) takes `favicon.svg` on the pages, since the `.ico` link
   has a size, and `/favicon.ico` when it shows a chart image directly, which only finds
   the icon where the site is at the root (Docker). Safari shows SVG icons from 26.0 on
-  and uses the `.ico` before; whether it accepts the embedded one was not tested.
+  and uses the `.ico` before; whether it applies the filter or accepts the embedded icon
+  was not tested.
 - plotly.js has no time zones: the HTML renderer passes local wall-clock times (zone
   dropped), so the hour repeated at the autumn DST change overlaps.
 - Tested versions: only what CI installs, i.e. Python 3.12 and the latest release of each

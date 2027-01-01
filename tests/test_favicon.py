@@ -3,38 +3,53 @@ import struct
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
+import numpy as np
+import pytest
+from matplotlib.colors import to_rgb
 from matplotlib.image import imread
 
 from meteogram import favicon
 from meteogram.models import PALETTE
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+SVG = "{http://www.w3.org/2000/svg}"
 
 
-def dots() -> list[tuple[float, float, float, str]]:
-    root = ElementTree.fromstring(favicon.svg())
-    return [
-        (float(el.get("cx")), float(el.get("cy")), float(el.get("r")), el.get("fill"))
-        for el in root
-        if el.tag.endswith("circle") and el.get("fill") in PALETTE
-    ]
+def elements(tag: str) -> list[ElementTree.Element]:
+    return list(ElementTree.fromstring(favicon.svg()).iter(SVG + tag))
 
 
-def test_svg_is_a_square_with_five_dots_in_the_default_family_colours():
-    root = ElementTree.fromstring(favicon.svg())
-    assert root.get("viewBox") == "0 0 32 32"
-    assert len(dots()) == 5
-    assert {colour for *_, colour in dots()} == set(PALETTE[:3])
+def test_svg_is_a_square_cloud_of_dots_in_the_default_family_colours_with_blue_rain():
+    assert ElementTree.fromstring(favicon.svg()).get("viewBox") == "0 0 32 32"
+    dot_colours = [dot.get("fill") for dot in elements("circle")]
+    assert set(dot_colours) == set(PALETTE[:3])
+    counts = [dot_colours.count(colour) for colour in PALETTE[:3]]
+    assert max(counts) - min(counts) <= 1
+    assert [line.get("stroke") for line in elements("line")] == [PALETTE[0]] * 3
+    assert max(float(dot.get("cy")) for dot in elements("circle")) < min(
+        float(line.get("y1")) for line in elements("line")
+    )
 
 
-def test_dots_cover_whole_pixels_at_16_px_and_do_not_touch():
-    scaled = [(x / 2, y / 2, radius / 2) for x, y, radius, _ in dots()]
-    for x, y, radius in scaled:
-        edges = (x - radius, x + radius, y - radius, y + radius)
-        assert all(edge.is_integer() for edge in edges)
-    for i, (x, y, radius) in enumerate(scaled):
-        for other_x, other_y, _ in scaled[i + 1 :]:
-            assert max(abs(x - other_x), abs(y - other_y)) >= 2 * radius + 1
+def test_svg_blurs_everything_it_draws_in_srgb():
+    (blur,) = elements("filter")
+    assert blur.get("color-interpolation-filters") == "sRGB"
+    assert float(blur.find(SVG + "feGaussianBlur").get("stdDeviation")) == favicon.BLUR
+    (group,) = elements("g")
+    assert group.get("filter") == f"url(#{blur.get('id')})"
+    assert len(group) == len(elements("circle")) + len(elements("line"))
+
+
+@pytest.mark.parametrize("size", [32, 256])
+def test_png_has_each_dot_of_the_svg_in_its_colour(size):
+    image = imread(io.BytesIO(favicon.png(size)))
+    palette = np.array([to_rgb(colour) for colour in PALETTE[:3]])
+    for dot in elements("circle"):
+        column, row = (int(float(dot.get(key)) * size / 32) for key in ("cx", "cy"))
+        red_green_blue, opacity = image[row, column, :3], image[row, column, 3]
+        nearest = np.abs(palette - red_green_blue).sum(axis=1).argmin()
+        assert PALETTE[nearest] == dot.get("fill")
+        assert opacity > 0.9
 
 
 def test_png_has_the_asked_size_and_is_transparent_unless_given_a_background():
@@ -42,8 +57,9 @@ def test_png_has_the_asked_size_and_is_transparent_unless_given_a_background():
     assert data.startswith(PNG_SIGNATURE)
     assert struct.unpack(">II", data[16:24]) == (48, 48)
     assert imread(io.BytesIO(data))[0, 0, 3] == 0
-    corner = imread(io.BytesIO(favicon.png(48, background="#ffffff", margin=4)))[0, 0]
-    assert corner.tolist() == [1, 1, 1, 1]
+    on_white = imread(io.BytesIO(favicon.png(48, background="#ffffff", margin=4)))
+    assert on_white[0, 0].tolist() == [1, 1, 1, 1]
+    assert on_white[..., 3].min() == 1
 
 
 def test_ico_holds_one_32_px_png():

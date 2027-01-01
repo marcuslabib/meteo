@@ -30,8 +30,8 @@ Open-Meteo publishes it, the run the data comes from (e.g. `run 11.12. 06Z`).
 
 Output is a PNG (or SVG/PDF, by file extension) and optionally an interactive
 HTML page: hover for values, click legend entries to hide models, zoom with the mouse.
-HTML pages have an icon for the browser tab: a cloud holding five dots in the colours of
-the default model families.
+HTML pages have an icon for the browser tab: a cloud of blurred dots in the colours of
+the default model families, with rain below.
 
 ## Quick start
 

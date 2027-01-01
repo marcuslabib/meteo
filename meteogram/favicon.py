@@ -1,92 +1,137 @@
-"""The pages' icon: a cloud holding five dots in the colours of the default model families.
+"""The pages' icon: a cloud of blurred dots in the default model colours, with rain below.
 
-It is drawn on a 32-unit canvas whose dots sit on the pixel grid of a 16 px rendering
-(3 px wide, 1 px apart), so they stay separate dots at browser-tab size.
+Sharp dots this small would blur at browser-tab size anyway, and differently in every
+renderer. The icon therefore blurs them itself, by about one pixel of a 16 px rendering,
+so that it looks the same at every size.
 """
 
 from __future__ import annotations
 
 import io
+import math
 import struct
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
-from matplotlib.figure import Figure
-from matplotlib.patches import Circle, Rectangle
+import numpy as np
+from matplotlib.colors import to_rgb
+from matplotlib.image import imsave
 
 from meteogram.models import PALETTE
-from meteogram.theme import INK_SECONDARY
 
 CANVAS = 32
-OUTLINE = 2
-DOT_RADIUS = 3
-# The cloud is the union of four discs (x, y, radius) and a box (left, top, right, bottom).
-_CLOUD_DISCS = ((9, 20, 6.5), (25, 20, 6.5), (13, 13.5, 6), (21, 12, 7.5))
-_CLOUD_BOX = (9, 13.5, 25, 26.5)
-_BLUE, _ORANGE, _AQUA = PALETTE[:3]
-_DOTS = ((9, 21, _BLUE), (17, 21, _ORANGE), (25, 21, _AQUA), (13, 13, _AQUA), (21, 13, _BLUE))
+DOT_SPACING = 3
+DOT_RADIUS = 1.35
+BLUR = 0.9
+"""Standard deviation of the Gaussian blur, in canvas units."""
+OPACITY_GAIN = 1.5
+"""Blurring thins the dots out; this factor on the opacity, capped at 1, fills them again."""
+
+# One letter per dot (blue, orange, aqua) on a hexagonal grid: a character is half a dot
+# spacing wide, and every other row starts half a spacing further right.
+_CLOUD = (
+    ". . . . . b a . .",
+    " . o b . o b o . .",
+    ". a a o b a a b .",
+    " . b o a b o o a .",
+    "b o a b o a a b o",
+    " a b a o b b o a .",
+    "b o o b a o a b o",
+)
+_CLOUD_LEFT, _CLOUD_TOP = 4, 3.2
+_COLOURS = dict(zip("boa", PALETTE, strict=False))
+_RAIN_WIDTH = 2.2
+_RAIN = (((10.5, 22.4), (7.5, 29.6)), ((17.5, 22.4), (14.5, 29.6)), ((24.5, 22.4), (21.5, 29.6)))
 
 
 @dataclass(frozen=True)
-class _Disc:
-    x: float
-    y: float
-    radius: float
-    colour: str
+class _Stroke:
+    """A line with round ends; a dot is one without length."""
 
-
-@dataclass(frozen=True)
-class _Box:
-    x: float
-    y: float
+    start: tuple[float, float]
+    end: tuple[float, float]
     width: float
-    height: float
     colour: str
 
 
-def _shapes() -> list[_Disc | _Box]:
-    """In painting order: the cloud in the outline colour, a smaller white one, the dots."""
-    shapes: list[_Disc | _Box] = []
-    left, top, right, bottom = _CLOUD_BOX
-    for colour, inset in ((INK_SECONDARY, 0), ("#ffffff", OUTLINE)):
-        shapes += [_Disc(x, y, radius - inset, colour) for x, y, radius in _CLOUD_DISCS]
-        # Only the box's bottom edge is part of the cloud's edge; the discs cover the others.
-        shapes.append(_Box(left, top, right - left, bottom - top - inset, colour))
-    return shapes + [_Disc(x, y, DOT_RADIUS, colour) for x, y, colour in _DOTS]
+def _strokes() -> list[_Stroke]:
+    row_height = DOT_SPACING * math.sin(math.radians(60))
+    dots = [
+        (_CLOUD_LEFT + column * DOT_SPACING / 2, _CLOUD_TOP + row * row_height, _COLOURS[letter])
+        for row, letters in enumerate(_CLOUD)
+        for column, letter in enumerate(letters)
+        if letter in _COLOURS
+    ]
+    strokes = [_Stroke((x, y), (x, y), 2 * DOT_RADIUS, colour) for x, y, colour in dots]
+    return strokes + [_Stroke(start, end, _RAIN_WIDTH, PALETTE[0]) for start, end in _RAIN]
 
 
 def svg() -> str:
     elements = "".join(
-        f'<circle cx="{s.x:g}" cy="{s.y:g}" r="{s.radius:g}" fill="{s.colour}"/>'
-        if isinstance(s, _Disc)
-        else f'<rect x="{s.x:g}" y="{s.y:g}" width="{s.width:g}" height="{s.height:g}"'
+        f'<circle cx="{s.start[0]:.4g}" cy="{s.start[1]:.4g}" r="{s.width / 2:g}"'
         f' fill="{s.colour}"/>'
-        for s in _shapes()
+        if s.start == s.end
+        else f'<line x1="{s.start[0]:g}" y1="{s.start[1]:g}" x2="{s.end[0]:g}" y2="{s.end[1]:g}"'
+        f' stroke="{s.colour}" stroke-width="{s.width:g}" stroke-linecap="round"/>'
+        for s in _strokes()
     )
-    box = f"0 0 {CANVAS} {CANVAS}"
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}">{elements}</svg>\n'
+    # Filters work in linear RGB unless told otherwise; png() blurs the sRGB values.
+    blur = (
+        f'<filter id="blur" filterUnits="userSpaceOnUse" x="0" y="0" width="{CANVAS}"'
+        f' height="{CANVAS}" color-interpolation-filters="sRGB">'
+        f'<feGaussianBlur stdDeviation="{BLUR:g}"/><feComponentTransfer>'
+        f'<feFuncA type="linear" slope="{OPACITY_GAIN:g}"/></feComponentTransfer></filter>'
+    )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {CANVAS} {CANVAS}">{blur}'
+        f'<g filter="url(#blur)">{elements}</g></svg>\n'
+    )
 
 
 def png(size: int, background: str | None = None, margin: float = 0) -> bytes:
-    """A ``size`` px square; transparent without ``background``.
+    """A ``size`` px square, drawn like the SVG; transparent without ``background``.
 
     ``margin`` is the empty space around the canvas, in canvas units.
     """
-    fig = Figure(figsize=(1, 1), dpi=size, facecolor=background or "none")
-    ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_axis_off()
-    ax.set_xlim(-margin, CANVAS + margin)
-    ax.set_ylim(CANVAS + margin, -margin)
-    for s in _shapes():
-        if isinstance(s, _Disc):
-            patch = Circle((s.x, s.y), s.radius, facecolor=s.colour, linewidth=0)
-        else:
-            patch = Rectangle((s.x, s.y), s.width, s.height, facecolor=s.colour, linewidth=0)
-        ax.add_patch(patch)
+    # As a browser does it: draw the shapes into pixels, then filter the pixels. Small
+    # sizes are drawn finer and averaged, since a dot is smaller than one of their pixels.
+    fine = max(1, round(128 / size))
+    unit = (CANVAS + 2 * margin) / (size * fine)
+    centres = (np.arange(size * fine) + 0.5) * unit - margin
+    x, y = np.meshgrid(centres, centres)
+    image = np.zeros((size * fine, size * fine, 4))
+    for s in _strokes():
+        (x1, y1), (x2, y2) = s.start, s.end
+        dx, dy = x2 - x1, y2 - y1
+        along = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy or 1)
+        along = np.clip(along, 0, 1)
+        distance = np.hypot(x - x1 - along * dx, y - y1 - along * dy)
+        coverage = np.clip(0.5 + (s.width / 2 - distance) / unit, 0, 1)
+        image += coverage[..., np.newaxis] * (*to_rgb(s.colour), 1)
+
+    image = image.reshape(size, fine, size, fine, 4).mean(axis=(1, 3))
+    image = _blur(image, BLUR / (unit * fine))
+    image *= np.minimum(OPACITY_GAIN, 1 / np.maximum(image[..., 3:], 1e-9))
+    alpha = image[..., 3:]
+    if background is None:
+        colour = np.divide(image[..., :3], alpha, out=np.zeros((size, size, 3)), where=alpha > 0)
+    else:
+        colour, alpha = image[..., :3] + (1 - alpha) * to_rgb(background), np.ones_like(alpha)
+    pixels = np.round(255 * np.clip(np.concatenate([colour, alpha], axis=2), 0, 1))
     buffer = io.BytesIO()
-    fig.savefig(buffer, format="png")
+    imsave(buffer, pixels.astype(np.uint8), format="png")
     return buffer.getvalue()
+
+
+def _blur(image: np.ndarray, sigma: float) -> np.ndarray:
+    """Gaussian blur of an image whose colours are multiplied by their opacity."""
+    reach = math.ceil(3 * sigma)
+    kernel = np.exp(-0.5 * (np.arange(-reach, reach + 1) / sigma) ** 2)
+    kernel /= kernel.sum()
+    for axis in (0, 1):
+        image = np.apply_along_axis(np.convolve, axis, image, kernel, mode="same")
+    return image
 
 
 def ico(size: int = 32) -> bytes:
