@@ -75,7 +75,20 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
 - The suffix can differ from the requested name (`gfs_seamless` comes back as
   `ncep_gefs_seamless`), so always take model names from the response.
 - Values beyond a model's horizon are `null`, which becomes NaN. Horizons: ICON-D2-EPS
-  ≈ 2 days, ICON-EPS seamless ≈ 7.5 days, UKMO / ECMWF / GEFS ≥ 10 days.
+  ≈ 2 days, ICON-EU-EPS 5 days, ICON-EPS seamless ≈ 7.5 days, UKMO / ECMWF / GEFS ≥ 10
+  days, except the 6z run of ECMWF IFS ENS Europe, which ends after 144 h (checked
+  2027-01-01). That model also has no values before its run time.
+- DWD ICON ensembles (docs and live API, 2027-01-01): `dwd_icon_d2_eps_native` (2 km, a
+  run every 3 h), `dwd_icon_eu_eps_native` (6.5 km, 120 h, every 6 h) and
+  `dwd_icon_global_eps_native` (13 km, 180 h, every 12 h, no wind gusts). The names without
+  `_native` return the same values. ICON-EU and global are hourly only up to 48 h, then
+  3-hourly up to 72 h, then 6-hourly (global: 12-hourly after 120 h). Like GEFS totals,
+  each precipitation total then comes back as equal hourly values, and gusts as one
+  value per block, repeated (presumably its maximum, as DWD defines gusts; not checked).
+  `icon_seamless_eps` never contains ICON-D2: it is ICON-EU member for member until 3 h
+  before ICON-EU ends, blends into the global ensemble over those 3 h, and has no gusts
+  after them. ICON-D2-EPS takes its boundary values from ICON-EU-EPS, so the two are not
+  independent.
 - We request `timeformat=unixtime` and `timezone=auto`; local ISO strings are ambiguous
   around DST changes.
 - `precipitation` at time t is the sum over the hour *ending* at t. GEFS is 3-hourly, and
@@ -101,7 +114,8 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   match API model names: `dwd_icon_d2_eps` is served from `dwd_icon_d2_eps_native` (the
   same-named domain stopped updating in 2026-10), and `ecmwf_ifs_europe_ensemble` has
   metadata only under `ecmwf_ifs_europe_ensemble_mean`. The mapping is `RUN_DOMAINS`
-  in `api.py`; stale metadata is ignored, and seamless blends get no run time.
+  in `api.py`; stale metadata is ignored, and seamless blends get no run time. Since
+  2027-01 the un-suffixed ICON domains answer with a redirect to their `_native` one.
 - `dwd_icon_d2_eps` (regridded) returns exactly the same values as `dwd_icon_d2_eps_native`
   (checked 2026-12-11 at two points), so defaults and `site.toml` request only the native
   one; requesting both only doubles the ICON-D2 cost.
@@ -177,6 +191,13 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   was not tested.
 - plotly.js has no time zones: the HTML renderer passes local wall-clock times (zone
   dropped), so the hour repeated at the autumn DST change overlaps.
+- HTML hover: plotly's unified hover lists each trace's nearest point up to 20 px from the
+  hovered time, so a model that has ended, or not yet started, would stay in the box with
+  a value from another hour (about 3 h away on a desktop 7-day chart, 10 h at phone
+  width). The model traces therefore carry a one-hour `xperiod` centred on each point
+  (`_own_hour` in `html.py`), and plotly lists such a point only while the hovered time is
+  inside its period. The consensus trace needs none: it has a value wherever any model
+  has. Checked in Chromium with the installed package's plotly.js, 2027-01-01.
 - Tested versions: only what CI installs, i.e. Python 3.12 and the latest release of each
   dependency. Older versions are not tested, and keeping them working is not a goal.
 - Licensing: code is 0BSD (`LICENSE`). Weather data, `tests/data/` and generated charts

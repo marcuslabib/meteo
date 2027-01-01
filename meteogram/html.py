@@ -42,6 +42,7 @@ LEGEND_ROW_PX = 30
 LEGEND_COLUMNS = 2
 FOOTER_PX = 80
 DOT_PX = 6
+HOUR_MS = 3_600_000
 CONSENSUS_GROUP = "all members"
 HOVER_TIME = "%a %d.%m. %H:%M"
 LINKS = {
@@ -289,12 +290,14 @@ def _add_layer(
     }
     if isinstance(layer, Dots):
         values = layer.values.dropna()
+        x = _wall(values.index)
         fig.add_trace(
             go.Scatter(
-                x=_wall(values.index),
+                x=x,
                 y=values,
                 text=_hours(values.index),
                 hovertemplate=f"{style.label}: %{{y:.0f}} {panel.unit} (%{{text}})<extra></extra>",
+                **_own_hour(x),
                 **dots,
                 **common,
             ),
@@ -345,12 +348,24 @@ def _add_layer(
             hovertemplate=(
                 f"{style.label}: <b>%{{y:.1f}}</b> {panel.unit} ({ranges})<extra></extra>"
             ),
+            **_own_hour(x),
             **median,
             **common,
         ),
         row=row,
         col=1,
     )
+
+
+def _own_hour(x: pd.DatetimeIndex) -> dict[str, object]:
+    """Trace settings that list a point in the hover box only within half an hour of it.
+
+    Without them plotly lists each trace's nearest point up to 20 px away, so a model whose
+    data has ended stays in the box with its last value, for hours on a narrow screen.
+    """
+    if x.empty:
+        return {}
+    return {"xperiod": HOUR_MS, "xperiod0": x[0] - HOUR / 2, "xperiodalignment": "middle"}
 
 
 def _hours(mid_hours: pd.DatetimeIndex) -> list[str]:

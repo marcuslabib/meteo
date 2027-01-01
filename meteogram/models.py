@@ -43,6 +43,10 @@ _FAMILIES: tuple[tuple[str, tuple[str, ...], int], ...] = (
 LABELS = {
     "dwd_icon_d2_eps": "DWD ICON-D2-EPS",
     "dwd_icon_d2_eps_native": "DWD ICON-D2-EPS native",
+    "dwd_icon_eu_eps": "DWD ICON-EU-EPS",
+    "dwd_icon_eu_eps_native": "DWD ICON-EU-EPS native",
+    "dwd_icon_global_eps": "DWD ICON-EPS global",
+    "dwd_icon_global_eps_native": "DWD ICON-EPS global native",
     "icon_seamless_eps": "DWD ICON-EPS seamless",
     "ecmwf_ifs_europe_ensemble": "ECMWF IFS ENS Europe",
     "ecmwf_ifs025_ensemble": "ECMWF IFS ENS 0.25°",
