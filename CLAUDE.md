@@ -151,6 +151,11 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   location's time zone is not known and not used: the night shading comes from the sun's
   elevation. Input follows the display: `--precip-from` and `precip_from` without an
   offset are UTC. `--csv` writes `time` as `2026-12-12T12:00Z`.
+- No date is month first, anywhere (owner's decision, 2027-01: "i definitely do not want
+  any month first anywhere"). Shown dates are day first (`01.01.`), written ones ISO 8601.
+  Text input is read only in ISO 8601 form, with `datetime.fromisoformat` (`parse_time` in
+  `panels.py`): pandas reads `02.01.2027 09:00` as 1 February and `13.01.2027` as
+  13 January, so never hand it a date a person typed.
 - Where a chart starts (owner's decision, 2027-01: UTC times do not mean a start at 00Z;
   "the astronomical time in the middle of a shaded night zone (approximately)"): at the
   last full UTC hour nearest to mean solar midnight at the location's longitude
@@ -188,11 +193,12 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   drawn for a single model.
 - `--precip-from` (and `precip_from` in `site.toml`): a time outside the forecast is
   treated as not given (`resolve_precip_from` in `panels.py`), so a fixed date in the site
-  config expires instead of breaking later site builds. Unparseable values are errors, and
-  so is a time that is not a full hour in UTC, also outside the forecast (owner's
-  decision, 2026-12): sums are hourly and cannot start within an hour. So a full local
-  hour in a half-hour zone (`18:00+05:30`) is an error. `now` is the one exception and
-  means the start of the current hour. Inside the forecast, the accumulated-precipitation panel restarts each
+  config expires instead of breaking later site builds. Values that are not in ISO 8601
+  form are errors, and so is a time that is not a full hour in UTC, also outside the
+  forecast (owner's decision, 2026-12): sums are hourly and cannot start within an hour.
+  So a full local hour in a half-hour zone (`18:00+05:30`) is an error. `now` is the one
+  exception and means the start of the current hour. Inside the forecast, the
+  accumulated-precipitation panel restarts each
   member's sum at 0 at that hour, so the first value that can be above 0 is one hour later
   and is that hour's precipitation; it leaves earlier hours empty, and sets the y-axis top
   to the highest 5–95 % band value within `PRECIP_SCALE_HOURS` (12 h) after it. Later

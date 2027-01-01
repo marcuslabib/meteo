@@ -143,8 +143,10 @@ def test_precip_from_in_defaults_applies_to_every_location_and_must_be_a_time():
     text = CONFIG.replace("[defaults]\n", '[defaults]\nprecip_from = "2026-12-12T12:00Z"\n')
     grid, moritz = site.load_config(text)
     assert grid.precip_from == moritz.precip_from == "2026-12-12T12:00Z"
-    with pytest.raises(ValueError, match="precip_from"):
-        site.load_config(CONFIG.replace("[defaults]\n", '[defaults]\nprecip_from = "soon"\n'))
+    for no_iso_time in ("soon", "12.12.2026 12:00"):
+        text = CONFIG.replace("[defaults]\n", f'[defaults]\nprecip_from = "{no_iso_time}"\n')
+        with pytest.raises(ValueError, match="precip_from: not a date and time in ISO form"):
+            site.load_config(text)
 
 
 def test_toml_datetimes_are_accepted_for_precip_from():

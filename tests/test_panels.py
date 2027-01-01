@@ -205,9 +205,28 @@ def test_parse_time_reads_times_without_offset_as_utc():
     assert str(parse_time("now").tz) == "UTC"
 
 
-@pytest.mark.parametrize("value", ["garbage", ""])
-def test_parse_time_rejects_non_times(value):
-    with pytest.raises(ValueError):
+def test_parse_time_reads_the_other_iso_forms():
+    assert parse_time(" 2026-12-12T12Z ") == pd.Timestamp("2026-12-12 12:00", tz="UTC")
+    assert parse_time("20261212T1200") == pd.Timestamp("2026-12-12 12:00", tz="UTC")
+    assert parse_time("2026-12-12") == pd.Timestamp("2026-12-12 00:00", tz="UTC")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "garbage",
+        "",
+        "02.01.2027 09:00",
+        "13.01.2027 09:00",
+        "01/02/2027 09:00",
+        "2 Jan 2027 09:00",
+        "2027-1-2 9:00",
+        "02.01. 09Z",
+        "2027-02-30T09:00",
+    ],
+)
+def test_parse_time_rejects_what_is_not_an_iso_date_and_time(value):
+    with pytest.raises(ValueError, match="ISO form"):
         parse_time(value)
 
 
