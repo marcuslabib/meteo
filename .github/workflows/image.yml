@@ -37,6 +37,10 @@ jobs:
           done
           docker logs meteogram
           grep -q "<h2>Smoke test</h2>" index.html
+          grep -q 'href="favicon.svg"' index.html
+          for icon in favicon.ico favicon.svg apple-touch-icon.png; do
+            curl -fsS -o /dev/null "http://localhost:8000/$icon"
+          done
           check() {
             curl -fsS -H "Accept-Encoding: $1" -D headers -o /dev/null http://localhost:8000/
             grep -qi "^content-encoding: $2" headers
