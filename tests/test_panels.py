@@ -9,6 +9,7 @@ import pytest
 from meteogram import panels
 from meteogram.models import assign_styles
 from meteogram.panels import (
+    DEFAULT_PANELS,
     ECMWF_STATEMENT,
     OKTA_AXIS,
     PANELS,
@@ -51,17 +52,32 @@ def test_cloud_cover_is_an_ensemble_spread_in_oktas(sample):
         assert frame.diff(axis=1).iloc[:, 1:].ge(0).all().all()
 
 
-def test_precipitation_probability_is_a_dot_per_hour_at_mid_hour_in_percent(sample):
-    panel = build_panel("precipitation_probability", sample, RenderOptions())
+PROBABILITY_LIMITS_MM = {"precipitation_probability": 0.1, "precipitation_probability_05mm": 0.5}
+
+
+@pytest.mark.parametrize(("key", "limit"), PROBABILITY_LIMITS_MM.items())
+def test_precipitation_probability_is_a_dot_per_hour_at_mid_hour_in_percent(sample, key, limit):
+    panel = build_panel(key, sample, RenderOptions())
+    assert panel.title == f"Probability of precipitation ≥ {limit} mm/h (%)"
     assert all(isinstance(layer, Dots) for layer in panel.layers)
     assert panel.unit == "%"
     assert panel.y_axis == PERCENT_AXIS
     for layer in panel.layers:
         hour_ending_at_stamp = exceedance_probability(
-            sample.members("precipitation", layer.model), 0.1
+            sample.members("precipitation", layer.model), limit
         )
         assert list(layer.values.index) == list(sample.time - pd.Timedelta(minutes=30))
         np.testing.assert_array_equal(layer.values, hour_ending_at_stamp * 100)
+
+
+def test_the_higher_precipitation_limit_is_shown_directly_below_and_is_never_more_likely(sample):
+    lower, higher = PROBABILITY_LIMITS_MM
+    assert DEFAULT_PANELS.index(higher) == DEFAULT_PANELS.index(lower) + 1
+    low, high = (build_panel(key, sample, RenderOptions()) for key in (lower, higher))
+    assert (high.consensus.dropna() <= low.consensus.dropna()).all()
+    assert (high.consensus < low.consensus).any()
+    for low_dots, high_dots in zip(low.layers, high.layers, strict=True):
+        assert (high_dots.values.dropna() <= low_dots.values.dropna()).all()
 
 
 def test_wind_gusts_are_a_spread_at_mid_hour_and_no_other_spread_is(sample):
@@ -82,11 +98,12 @@ def test_wind_gusts_are_a_spread_at_mid_hour_and_no_other_spread_is(sample):
 def test_consensus_is_the_statistic_over_all_members_of_all_models_at_mid_hour(sample):
     mid_hours = list(sample.time - pd.Timedelta(minutes=30))
     rain = sample.data["precipitation"]
-    probability = build_panel("precipitation_probability", sample, RenderOptions()).consensus
-    assert list(probability.index) == mid_hours
-    np.testing.assert_allclose(
-        probability, (rain >= 0.1).sum(axis=1) / rain.notna().sum(axis=1) * 100
-    )
+    for key, limit in PROBABILITY_LIMITS_MM.items():
+        probability = build_panel(key, sample, RenderOptions()).consensus
+        assert list(probability.index) == mid_hours
+        np.testing.assert_allclose(
+            probability, (rain >= limit).sum(axis=1) / rain.notna().sum(axis=1) * 100
+        )
     gusts = build_panel("wind_gusts", sample, RenderOptions()).consensus
     assert list(gusts.index) == mid_hours
     np.testing.assert_allclose(gusts, sample.data["wind_gusts_10m"].median(axis=1))
@@ -94,7 +111,7 @@ def test_consensus_is_the_statistic_over_all_members_of_all_models_at_mid_hour(s
 
 
 def test_consensus_only_for_probability_and_gusts_and_only_with_several_models(sample):
-    with_consensus = {"precipitation_probability", "wind_gusts"}
+    with_consensus = {*PROBABILITY_LIMITS_MM, "wind_gusts"}
     for key in PANELS:
         consensus = build_panel(key, sample, RenderOptions()).consensus
         assert (consensus is not None) == (key in with_consensus)

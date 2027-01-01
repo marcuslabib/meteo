@@ -16,8 +16,9 @@ models = [
 # Accumulate precipitation from this full hour on ("2026-12-12 13:00" is read as local time
 # of the location). Ignored, as if not set, while it lies outside the forecast.
 precip_from = "2026-12-29T09:00Z"
-# panels = ["temperature", "precipitation_probability", "precipitation_accumulated",
-#           "snowfall_accumulated", "cloud_cover", "wind_speed", "wind_gusts", "pressure"]
+# panels = ["temperature", "precipitation_probability", "precipitation_probability_05mm",
+#           "precipitation_accumulated", "snowfall_accumulated", "cloud_cover", "wind_speed",
+#           "wind_gusts", "pressure"]
 
 # name is optional; without it the location is titled by its coordinates.
 [[location]]

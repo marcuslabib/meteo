@@ -22,7 +22,6 @@ from meteogram.stats import accumulate, exceedance_probability, quantiles
 BANDS = ((0.05, 0.95), (0.1, 0.9))
 """Quantile ranges shaded around the median, outermost first."""
 HOUR = pd.Timedelta(hours=1)
-PRECIP_THRESHOLD_MM = 0.1
 PRECIP_SCALE_HOURS = 12
 ACCUMULATED_UNTIL = "Accumulated until {time}"
 ZOOM_MIN_TOP = 0.1
@@ -207,8 +206,18 @@ def _dots(variable: str, statistic: Callable[[pd.DataFrame], pd.Series]) -> Buil
     return build
 
 
-def _precipitation_probability(members: pd.DataFrame) -> pd.Series:
-    return exceedance_probability(members, PRECIP_THRESHOLD_MM) * 100
+def _precipitation_probability(threshold_mm: float) -> Panel:
+    def percent(members: pd.DataFrame) -> pd.Series:
+        return exceedance_probability(members, threshold_mm) * 100
+
+    return Panel(
+        f"Probability of precipitation ≥ {threshold_mm} mm/h (%)",
+        ("precipitation",),
+        _dots("precipitation", percent),
+        y_axis=PERCENT_AXIS,
+        unit="%",
+        consensus=percent,
+    )
 
 
 def _median(members: pd.DataFrame) -> pd.Series:
@@ -219,14 +228,8 @@ PANELS: dict[str, Panel] = {
     "temperature": Panel(
         "Temperature 2 m ({unit})", ("temperature_2m",), _spreads("temperature_2m"), height=1.4
     ),
-    "precipitation_probability": Panel(
-        f"Probability of precipitation ≥ {PRECIP_THRESHOLD_MM} mm/h (%)",
-        ("precipitation",),
-        _dots("precipitation", _precipitation_probability),
-        y_axis=PERCENT_AXIS,
-        unit="%",
-        consensus=_precipitation_probability,
-    ),
+    "precipitation_probability": _precipitation_probability(0.1),
+    "precipitation_probability_05mm": _precipitation_probability(0.5),
     "precipitation_accumulated": Panel(
         "Accumulated precipitation{since} ({unit})",
         ("precipitation",),
@@ -268,6 +271,7 @@ PANELS: dict[str, Panel] = {
 DEFAULT_PANELS = (
     "temperature",
     "precipitation_probability",
+    "precipitation_probability_05mm",
     "precipitation_accumulated",
     "snowfall_accumulated",
     "cloud_cover",
