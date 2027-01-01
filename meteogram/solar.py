@@ -10,6 +10,11 @@ HORIZON_DEG = -0.833
 STEP = pd.Timedelta(minutes=5)
 
 
+def midnight_hour(longitude: float) -> int:
+    """Full UTC hour nearest to mean solar midnight at ``longitude``: 0 from 7.5°W to 7.5°E."""
+    return round(-longitude / 15) % 24
+
+
 def solar_elevation(times: pd.DatetimeIndex, latitude: float, longitude: float) -> np.ndarray:
     """Degrees above the horizon at tz-aware ``times``."""
     utc = times.tz_convert("UTC")

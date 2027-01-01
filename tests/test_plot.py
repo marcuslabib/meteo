@@ -1,6 +1,8 @@
 from dataclasses import replace
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
+import matplotlib.dates as mdates
 import numpy as np
 import pandas as pd
 import pytest
@@ -37,7 +39,7 @@ def test_accumulated_precipitation_starts_at_reference_and_fills_axis_after_12_h
         options=RenderOptions(precip_from=start),
     )
     ax = fig.axes[0]
-    assert "since Sat 12.12. 13:00" in ax.get_title(loc="left")
+    assert "since 12.12. 12Z" in ax.get_title(loc="left")
 
     end = start + pd.Timedelta(hours=PRECIP_SCALE_HOURS)
     top = BANDS[0][1]
@@ -113,6 +115,39 @@ def test_wind_gusts_draw_the_median_as_dots_over_the_bands(sample, tmp_path):
 def test_legend_has_no_markers_without_a_panel_of_dots(sample, tmp_path):
     fig = render(sample, tmp_path / "m.png", ["temperature"], now=BEFORE_SAMPLE)
     assert {line.get_marker() for line in fig.legends[0].findobj(Line2D)} == {"None"}
+
+
+def test_axis_and_heading_are_in_utc_and_say_so(sample, tmp_path):
+    now = datetime(2026, 12, 11, 13, 59, tzinfo=ZoneInfo("Europe/Berlin"))
+    fig = render(sample, tmp_path / "m.png", ["temperature"], title="Here", now=now)
+    axis = fig.axes[0].xaxis
+    noon = mdates.date2num(datetime(2026, 12, 11, 12, tzinfo=UTC))
+    assert noon in axis.get_minorticklocs()
+    assert axis.get_minor_formatter()(noon) == "12Z"
+    midnight = mdates.date2num(datetime(2026, 12, 11, tzinfo=UTC))
+    assert midnight in axis.get_majorticklocs()
+    assert axis.get_major_formatter()(midnight) == "Fri 11.12."
+    assert fig.texts[0].get_text() == "Here · generated 11.12.2026 12:59Z"
+
+
+@pytest.mark.parametrize(
+    ("first_hour", "dates"),
+    [
+        ("2026-12-11 05:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12.", "Mon 14.12."]),
+        ("2026-12-10 22:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12."]),
+        ("2026-12-11 00:00", ["Fri 11.12.", "Sat 12.12.", "Sun 13.12."]),
+    ],
+)
+def test_a_chart_that_starts_within_a_day_names_that_day_where_there_is_room(
+    sample, tmp_path, first_hour, dates
+):
+    shift = pd.Timestamp(first_hour, tz="UTC") - sample.time[0]
+    data = {key: table.set_axis(table.index + shift) for key, table in sample.data.items()}
+    shifted = replace(sample, time=sample.time + shift, data=data)
+    fig = render(shifted, tmp_path / "m.png", ["temperature"], now=BEFORE_SAMPLE)
+    axis = fig.axes[0].xaxis
+    assert [axis.get_major_formatter()(tick) for tick in axis.get_majorticklocs()] == dates
+    assert axis.get_majorticklocs()[0] >= mdates.date2num(shifted.time[0])
 
 
 def test_night_shading_follows_the_location(sample, tmp_path):

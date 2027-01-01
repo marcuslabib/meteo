@@ -83,6 +83,7 @@ def test_build_writes_pages_and_reports_failed_locations(sample, tmp_path, monke
         "apple-touch-icon.png",
     }
     index = (tmp_path / "index.html").read_text()
+    assert "Updated 11.12.2026 12:00Z." in index
     assert favicon.FILE_LINKS in index
     assert favicon.FILE_LINKS in (tmp_path / "50-93-n-7-07-e.html").read_text()
     assert 'href="50-93-n-7-07-e.html"' in index
@@ -167,7 +168,7 @@ def test_build_applies_precip_from_and_ignores_it_outside_the_forecast(
     )
     outside = replace(inside, name="Out", slug="out", precip_from="2026-12-01T12:00Z")
     assert site.build_site([inside, outside], tmp_path) == []
-    assert "Accumulated precipitation since Sat 12.12. 13:00" in (tmp_path / "in.html").read_text()
+    assert "Accumulated precipitation since 12.12. 12Z" in (tmp_path / "in.html").read_text()
     assert "Accumulated precipitation since" not in (tmp_path / "out.html").read_text()
     assert "Out: precip_from 2026-12-01T12:00Z is outside the forecast" in capsys.readouterr().out
 
@@ -179,7 +180,7 @@ def test_build_fails_a_location_whose_precip_from_is_no_full_hour(sample, tmp_pa
     )
     half = replace(full, name="Half", slug="half", precip_from="2026-12-12T12:30Z")
     assert site.build_site([half, full], tmp_path) == [
-        "Half: precip_from: not a full hour in Europe/Berlin: '2026-12-12T12:30Z'"
+        "Half: precip_from: not a full hour in UTC: '2026-12-12T12:30Z'"
     ]
     assert (tmp_path / "full.html").exists()
     assert not (tmp_path / "half.html").exists()

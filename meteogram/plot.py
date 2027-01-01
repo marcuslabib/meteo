@@ -5,9 +5,8 @@ from __future__ import annotations
 import math
 import textwrap
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import matplotlib.dates as mdates
 import pandas as pd
@@ -45,6 +44,8 @@ LEGEND_COLUMNS = 3
 FOOTER_CHARS = 170
 FOOTER_LINE_INCHES = 0.135
 """Height of one 8 pt footer line."""
+DATE_LABEL_SPAN = 0.07
+"""Share of the time axis that a date label takes."""
 
 
 def render(
@@ -57,8 +58,7 @@ def render(
 ) -> Figure:
     options = options or RenderOptions()
     styles = assign_styles(ensemble.models)
-    tz = ZoneInfo(ensemble.timezone)
-    now = now or datetime.now(tz)
+    now = now or datetime.now(UTC)
     panels = [build_panel(key, ensemble, options) for key in panel_keys]
     nights = night_intervals(
         ensemble.time[0], ensemble.time[-1], ensemble.latitude, ensemble.longitude
@@ -91,7 +91,7 @@ def render(
         if show_now:
             ax.axvline(now, color=INK, lw=1, ls=(0, (2, 2)), zorder=4)
 
-    _format_time_axis(axes[-1], ensemble.time, tz)
+    _format_time_axis(axes[-1], ensemble.time)
     dots = any(
         isinstance(layer, Dots) or layer.mid_hour for panel in panels for layer in panel.layers
     )
@@ -176,16 +176,20 @@ def _scale_y(ax: Axes, panel: PanelData) -> None:
         ax.set_ylim(-0.03 * top, top)
 
 
-def _format_time_axis(ax: Axes, time: pd.DatetimeIndex, tz: ZoneInfo) -> None:
+def _format_time_axis(ax: Axes, time: pd.DatetimeIndex) -> None:
     ax.set_xlim(time[0], time[-1])
-    days = (time[-1] - time[0]).total_seconds() / 86400
-    ax.xaxis.set_major_locator(mdates.DayLocator(tz=tz))
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%a %d.%m.", tz=tz))
-    if days <= 5:
-        ax.xaxis.set_minor_locator(mdates.HourLocator(byhour=(6, 12, 18), tz=tz))
-        ax.xaxis.set_minor_formatter(mdates.DateFormatter("%H", tz=tz))
-    else:
-        ax.xaxis.set_minor_locator(mdates.HourLocator(byhour=(12,), tz=tz))
+    span = time[-1] - time[0]
+    days = span.total_seconds() / 86400
+    dates = pd.date_range(time[0].ceil("D"), time[-1], freq="D")
+    # A chart that starts within a day names that day at its left edge, unless the next
+    # date follows too closely for both labels.
+    if dates.empty or dates[0] - time[0] >= DATE_LABEL_SPAN * span:
+        dates = dates.insert(0, time[0])
+    ax.set_xticks(mdates.date2num(dates.to_pydatetime()))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%a %d.%m.", tz=UTC))
+    hours = (6, 12, 18) if days <= 5 else (12,)
+    ax.xaxis.set_minor_locator(mdates.HourLocator(byhour=hours, tz=UTC))
+    ax.xaxis.set_minor_formatter(mdates.DateFormatter("%HZ", tz=UTC))
     ax.tick_params(axis="x", which="major", labelsize=8.5, labelcolor=INK, pad=12)
     ax.tick_params(axis="x", which="minor", labelsize=7, pad=2)
     for label in ax.get_xticklabels(which="major"):

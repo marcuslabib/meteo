@@ -38,8 +38,7 @@ def test_sample_has_all_models_and_members(sample):
     for model in sample.models:
         assert list(sample.members("temperature_2m", model).columns) == [0, 1, 2, 3]
     assert sample.units["temperature_2m"] == "°C"
-    assert sample.timezone == "Europe/Berlin"
-    assert sample.time[0].hour == 0
+    assert sample.time[0] == pd.Timestamp("2026-12-10 23:00", tz="UTC")
 
 
 def test_missing_values_beyond_model_horizon_become_nan(sample):
@@ -101,10 +100,17 @@ def test_variable_names_sharing_a_prefix_are_kept_apart():
     assert ens.members("cloud_cover_low", "ukmo_x").iloc[0].tolist() == [20.0, 30.0]
 
 
-def test_unix_times_are_converted_to_local_time_across_dst_change():
+def test_times_stay_utc_whatever_zone_the_response_names():
     t = int(pd.Timestamp("2026-03-29 00:00", tz="UTC").timestamp())
     ens = parse(payload({"time": [t, t + 3600], "x": [0.0, 0.0]}), ["x"], ["m"])
-    assert [ts.hour for ts in ens.time] == [1, 3]
+    assert str(ens.time.tz) == "UTC"
+    assert [ts.hour for ts in ens.time] == [0, 1]
+
+
+def test_steps_within_utc_hours_are_rejected():
+    half_hour_zone = {"time": [T0 + 1800, T0 + 5400], "x": [0.0, 0.0]}
+    with pytest.raises(ValueError, match="timezone=GMT"):
+        parse(payload(half_hour_zone, timezone="Asia/Kolkata"), ["x"], ["m"])
 
 
 def test_iso_times_are_rejected():
@@ -124,5 +130,5 @@ def test_step_at_or_before_snaps_down_to_the_full_hour(sample):
 
 
 def test_step_at_or_before_rejects_times_outside_the_data(sample):
-    with pytest.raises(ValueError, match="outside the forecast"):
+    with pytest.raises(ValueError, match=r"2026-12-13 23:00Z is outside the forecast \(2026-12-10"):
         sample.step_at_or_before(sample.time[-1] + pd.Timedelta(hours=1))
