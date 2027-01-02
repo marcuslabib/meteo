@@ -221,12 +221,20 @@ for 1 h in `.cache/`; `--no-cache` bypasses it.
   the letters of `_CLOUD`. `png()` must stay in step with the SVG's filter: it blurs
   sRGB values after drawing the pixels, as browsers do. Site pages link the three files
   next to them (`FILE_LINKS`), because the Pages site is not at the root of its host; a
-  `--html` page embeds the SVG (`INLINE_LINK`) to stay one file.
-  Chromium (checked 2027-01-01) takes `favicon.svg` on the pages, since the `.ico` link
-  has a size, and `/favicon.ico` when it shows a chart image directly, which only finds
-  the icon where the site is at the root (Docker). Safari shows SVG icons from 26.0 on
-  and uses the `.ico` before; whether it applies the filter or accepts the embedded icon
-  was not tested.
+  `--html` page embeds the SVG (`INLINE_LINK`) to stay one file. The links are closed
+  (`/>`), because a chart SVG carries them too and is XML.
+  A chart image that a browser shows on its own has no page around it to name the icon.
+  An SVG therefore gets the links itself, in an XHTML `head` directly below its root
+  (`_with_icon` in `plot.py`): the file links on the site, the embedded one from `-o`.
+  A PNG cannot name an icon, and the browser asks for `/favicon.ico` at the root of the
+  host, which only finds the icon where the site is at the root (Docker):
+  `marcuslabib.github.io/favicon.ico` is a 404.
+  Checked 2027-01-02 in Chromium 159, which takes `favicon.svg`, since the `.ico` link
+  has a size, and in WebKitGTK 2.52, the engine Safari uses: it finds the links only in
+  such a `head`, and takes no icon from a `data:` address, so the embedded icon of a
+  `--html` page or a `-o` SVG shows in Chromium only. Safari itself and Firefox were not
+  tested. Safari shows SVG icons from 26.0 on and uses the `.ico` before; whether it
+  applies the filter was not tested.
 - plotly.js has no time zones: the HTML renderer passes UTC times with the zone dropped
   (`_wall`).
 - HTML hover: plotly's unified hover lists each trace's nearest point up to 20 px from the

@@ -1,5 +1,6 @@
 from dataclasses import replace
 from datetime import UTC, datetime
+from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
 import matplotlib.dates as mdates
@@ -10,6 +11,7 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from PIL import Image
 
+from meteogram.favicon import FILE_LINKS, INLINE_LINK
 from meteogram.models import assign_styles
 from meteogram.panels import (
     BANDS,
@@ -20,7 +22,7 @@ from meteogram.panels import (
     RenderOptions,
     build_panel,
 )
-from meteogram.plot import render
+from meteogram.plot import render, save_chart
 from meteogram.solar import night_intervals
 from meteogram.stats import accumulate, quantiles
 from meteogram.theme import CONSENSUS
@@ -175,6 +177,31 @@ def test_image_footer_gives_licence_texts_and_disclaimer(sample, tmp_path):
     assert "by-sa" not in text
     assert " ".join(DISCLAIMER.split()) in " ".join(text.split())
     assert " ".join(ECMWF_STATEMENT.split()) in " ".join(text.split())
+
+
+def _icon_links(svg_path):
+    xhtml = "{http://www.w3.org/1999/xhtml}"
+    first = ElementTree.parse(svg_path).getroot()[0]
+    assert first.tag == xhtml + "head"
+    return [(link.get("rel"), link.get("href")) for link in first.iter(xhtml + "link")]
+
+
+def test_svg_chart_embeds_its_icon_in_a_head_below_the_root(sample, tmp_path):
+    render(sample, tmp_path / "m.svg", ["pressure"], now=BEFORE_SAMPLE)
+    [(rel, href)] = _icon_links(tmp_path / "m.svg")
+    assert rel == "icon"
+    assert href.startswith("data:image/svg+xml,") and f'href="{href}"' in INLINE_LINK
+
+
+def test_svg_chart_links_the_icon_files_it_is_given(sample, tmp_path):
+    fig = render(sample, tmp_path / "m.png", ["pressure"], now=BEFORE_SAMPLE)
+    save_chart(fig, tmp_path / "m.svg", "Here", sample.models, icon_links=FILE_LINKS)
+    assert _icon_links(tmp_path / "m.svg") == [
+        ("icon", "favicon.ico"),
+        ("icon", "favicon.svg"),
+        ("apple-touch-icon", "apple-touch-icon.png"),
+    ]
+    assert b"favicon" not in (tmp_path / "m.png").read_bytes()
 
 
 def test_image_files_carry_credit_licence_and_disclaimer_as_metadata(sample, tmp_path):

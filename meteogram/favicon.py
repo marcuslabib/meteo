@@ -143,13 +143,16 @@ def ico(size: int = 32) -> bytes:
 
 
 # The size on the .ico keeps Chrome from preferring it to the SVG.
-FILE_LINKS = """<link rel="icon" href="favicon.ico" sizes="32x32">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">"""
-"""For pages that have the files of ``write_icons`` next to them."""
+FILE_LINKS = """<link rel="icon" href="favicon.ico" sizes="32x32"/>
+<link rel="icon" href="favicon.svg" type="image/svg+xml"/>
+<link rel="apple-touch-icon" href="apple-touch-icon.png"/>"""
+"""For pages and charts that have the files of ``write_icons`` next to them.
 
-INLINE_LINK = f'<link rel="icon" href="data:image/svg+xml,{quote(svg().strip())}">'
-"""For a page that must work as a single file."""
+Like ``INLINE_LINK``, the links are closed: a chart SVG takes them too, and is XML.
+"""
+
+INLINE_LINK = f'<link rel="icon" href="data:image/svg+xml,{quote(svg().strip())}"/>'
+"""For a page or chart that must work as a single file."""
 
 
 def write_icons(out: Path) -> None:

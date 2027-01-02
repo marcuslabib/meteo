@@ -141,7 +141,7 @@ def build_site(
         title = f"Ensemble meteogram · {location.name}"
         page = {suffix: out / f"{location.slug}.{suffix}" for suffix in ("png", "svg", "html")}
         figure = render(ensemble, page["png"], location.panels, title=title, options=options)
-        save_chart(figure, page["svg"], title, ensemble.models)
+        save_chart(figure, page["svg"], title, ensemble.models, icon_links=favicon.FILE_LINKS)
         render_html(
             ensemble,
             page["html"],

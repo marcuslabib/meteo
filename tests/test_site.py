@@ -86,6 +86,7 @@ def test_build_writes_pages_and_reports_failed_locations(sample, tmp_path, monke
     assert "Updated 11.12.2026 12:00Z." in index
     assert favicon.FILE_LINKS in index
     assert favicon.FILE_LINKS in (tmp_path / "50-93-n-7-07-e.html").read_text()
+    assert favicon.FILE_LINKS in (tmp_path / "50-93-n-7-07-e.svg").read_text()
     assert 'href="50-93-n-7-07-e.html"' in index
     assert "St. Moritz" not in index
     assert "Open-Meteo.com" in index

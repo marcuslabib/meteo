@@ -76,6 +76,11 @@ def test_inline_link_carries_the_svg():
     assert unquote(href) == "data:image/svg+xml," + favicon.svg().strip()
 
 
+@pytest.mark.parametrize("links", [favicon.FILE_LINKS, favicon.INLINE_LINK])
+def test_links_are_well_formed_xml_for_a_chart_svg(links):
+    assert {link.tag for link in ElementTree.fromstring(f"<head>{links}</head>")} == {"link"}
+
+
 def test_write_icons_writes_every_file_the_links_name(tmp_path):
     favicon.write_icons(tmp_path)
     names = {path.name for path in tmp_path.iterdir()}

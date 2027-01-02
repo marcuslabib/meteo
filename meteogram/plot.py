@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import textwrap
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -16,6 +17,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from meteogram.ensemble import Ensemble
+from meteogram.favicon import INLINE_LINK
 from meteogram.models import ModelStyle, assign_styles
 from meteogram.panels import (
     DEFAULT_PANELS,
@@ -46,6 +48,8 @@ FOOTER_LINE_INCHES = 0.135
 """Height of one 8 pt footer line."""
 DATE_LABEL_SPAN = 0.07
 """Share of the time axis that a date label takes."""
+
+_SVG_ROOT = re.compile(r"<svg\b[^>]*>")
 
 
 def render(
@@ -111,10 +115,24 @@ def render(
     return fig
 
 
-def save_chart(fig: Figure, path: Path, title: str, models: Sequence[str]) -> None:
-    """Save with the title, credit, licences and disclaimer also in the file's metadata."""
+def save_chart(
+    fig: Figure, path: Path, title: str, models: Sequence[str], icon_links: str = INLINE_LINK
+) -> None:
+    """Save with the title, credit, licences and disclaimer also in the file's metadata.
+
+    An SVG also gets ``icon_links``, for the browser tab of a chart that is opened on its own.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=150, facecolor="white", metadata=_metadata(path.suffix, title, models))
+    if path.suffix.lower() == ".svg":
+        path.write_text(_with_icon(path.read_text(encoding="utf-8"), icon_links), encoding="utf-8")
+
+
+def _with_icon(svg: str, icon_links: str) -> str:
+    # WebKit reads icon links only from an HTML head directly below the root element.
+    head = f'<head xmlns="http://www.w3.org/1999/xhtml">{icon_links}</head>'
+    start = _SVG_ROOT.search(svg).end()
+    return f"{svg[:start]}\n {head}{svg[start:]}"
 
 
 def _metadata(suffix: str, title: str, models: Sequence[str]) -> dict[str, str] | None:

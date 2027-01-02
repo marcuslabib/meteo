@@ -47,8 +47,8 @@ nearest to solar midnight there, which is 00Z between 7.5°W and 7.5°E, 19Z in 
 
 Output is a PNG (or SVG/PDF, by file extension) and optionally an interactive
 HTML page: hover for values, click legend entries to hide models, zoom with the mouse.
-HTML pages have an icon for the browser tab: a cloud of blurred dots in the colours of
-the default model families, with rain below.
+HTML pages and SVG charts have an icon for the browser tab: a cloud of blurred dots in
+the colours of the default model families, with rain below.
 
 ## Quick start
 
